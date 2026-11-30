@@ -1,0 +1,18 @@
+{% extends "pretixcontrol/items/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Delete equity discount" %}{% endblock %}
+{% block inside %}
+    <h1>{% trans "Delete equity discount" %}</h1>
+    <form method="post" class="form-horizontal">
+        {% csrf_token %}
+        <p>{% blocktrans trimmed with label=rule.label %}
+            Are you sure you want to delete the equity discount <strong>{{ label }}</strong>?
+        {% endblocktrans %}</p>
+        <div class="form-group submit-group">
+            <a href="{% url "plugins:pretix_sideburn_core:membership_discounts" organizer=request.event.organizer.slug event=request.event.slug %}"
+               class="btn btn-default btn-cancel">{% trans "Cancel" %}</a>
+            <button type="submit" class="btn btn-danger btn-save">{% trans "Delete" %}</button>
+        </div>
+    </form>
+{% endblock %}

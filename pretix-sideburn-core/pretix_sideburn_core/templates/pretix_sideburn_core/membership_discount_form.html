@@ -1,0 +1,22 @@
+{% extends "pretixcontrol/items/base.html" %}
+{% load bootstrap3 i18n %}
+
+{% block title %}
+    {% if rule %}{% trans "Edit equity discount" %}{% else %}{% trans "Create an equity discount" %}{% endif %}
+{% endblock %}
+{% block inside %}
+    <h1>{% if rule %}{% trans "Edit equity discount" %}{% else %}{% trans "Create an equity discount" %}{% endif %}</h1>
+    <form method="post" class="form-horizontal">
+        {% csrf_token %}
+        {% bootstrap_form_errors form %}
+        {% bootstrap_field form.label layout="control" %}
+        {% bootstrap_field form.membership_type layout="control" %}
+        {% bootstrap_field form.discount_percent layout="control" addon_after="%" %}
+        {% bootstrap_field form.products layout="control" %}
+        <div class="form-group submit-group">
+            <a href="{% url "plugins:pretix_sideburn_core:membership_discounts" organizer=request.event.organizer.slug event=request.event.slug %}"
+               class="btn btn-default btn-cancel">{% trans "Cancel" %}</a>
+            <button type="submit" class="btn btn-primary btn-save">{% trans "Save" %}</button>
+        </div>
+    </form>
+{% endblock %}
