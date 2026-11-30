@@ -33,9 +33,6 @@ CLEARABLE_STATUSES = frozenset({
     "ticket_canceled",
 })
 
-RESENDABLE_STATUSES = frozenset({"voucher_expired"})
-RETRYABLE_STATUSES = frozenset({"no_account"})
-
 
 class DirectedGroupServiceError(Exception):
     """Raised when a DGM mutation cannot proceed. ``code`` is a stable string."""
@@ -297,7 +294,7 @@ def retry_slot(slot: DirectedGroupSlot, *, as_leader: bool = True, user=None) ->
     slot = _lock_slot(slot)
     if as_leader:
         _require_leader_mutable(slot.group)
-    if get_slot_display_status(slot) not in RETRYABLE_STATUSES:
+    if get_slot_display_status(slot) != "no_account":
         raise DirectedGroupServiceError(
             "invalid_state",
             _("Only slots without an account can be retried."),
@@ -355,7 +352,7 @@ def resend_voucher(slot: DirectedGroupSlot, *, as_leader: bool = True, user=None
     slot = _lock_slot(slot)
     if as_leader:
         _require_leader_mutable(slot.group)
-    if get_slot_display_status(slot) not in RESENDABLE_STATUSES:
+    if get_slot_display_status(slot) != "voucher_expired":
         raise DirectedGroupServiceError(
             "invalid_state",
             _("Only expired vouchers can be re-sent."),
