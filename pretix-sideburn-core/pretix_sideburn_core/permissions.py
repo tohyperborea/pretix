@@ -21,8 +21,6 @@ def register_sideburn_organizer_permissions(sender, **kwargs):
             label=_("Denylist"),
             actions=["read", "write"],
             options=OPTS_READ_WRITE,
-            help_text=_(
-                "View and manage the customer denylist. Also requires Customers read access."
-            ),
+            help_text=_("View and manage the customer denylist."),
         ),
     ]
