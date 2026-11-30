@@ -1,9 +1,0 @@
-{% if show_tabs %}
-<ul class="nav nav-tabs" style="margin-bottom: 15px;">
-    {% for tab in tabs %}
-        <li role="presentation" {% if active_tab == tab.id %}class="active"{% endif %}>
-            <a href="{{ tab.url }}">{{ tab.label }}</a>
-        </li>
-    {% endfor %}
-</ul>
-{% endif %}
