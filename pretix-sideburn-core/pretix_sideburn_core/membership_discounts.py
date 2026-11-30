@@ -15,6 +15,7 @@ class MembershipDiscountForm(forms.ModelForm):
     class Meta:
         model = DiscountGrantingMembershipRule
         fields = ("label", "membership_type", "discount_percent", "products")
+        labels = {"membership_type": _("Equity group")}
         field_classes = {"products": ItemMultipleChoiceField}
         widgets = {
             "products": forms.CheckboxSelectMultiple(
