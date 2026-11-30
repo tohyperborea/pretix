@@ -1,7 +1,54 @@
 {% extends "pretixcontrol/items/base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Discount Memberships" %}{% endblock %}
+{% block title %}{% trans "Equity Discounts" %}{% endblock %}
 {% block inside %}
-    <h1>{% trans "Discount Memberships" %}</h1>
+    <h1>{% trans "Equity Discounts" %}</h1>
+    {% url "plugins:pretix_sideburn_core:membership_discounts.add" organizer=request.event.organizer.slug event=request.event.slug as add_url %}
+    {% if rules %}
+        <p><a href="{{ add_url }}" class="btn btn-default"><i class="fa fa-plus"></i> {% trans "Create an equity discount" %}</a></p>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>{% trans "Label" %}</th>
+                        <th>{% trans "Membership type" %}</th>
+                        <th>{% trans "Discount percentage" %}</th>
+                        <th>{% trans "Products" %}</th>
+                        <th class="action-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rule in rules %}
+                        <tr>
+                            <td>
+                                <a href="{% url "plugins:pretix_sideburn_core:membership_discounts.edit" organizer=request.event.organizer.slug event=request.event.slug pk=rule.pk %}">
+                                    {{ rule.label }}
+                                </a>
+                            </td>
+                            <td>{{ rule.membership_type }}</td>
+                            <td>{{ rule.discount_percent }}%</td>
+                            <td>
+                                <ul class="list-unstyled">
+                                    {% for product in rule.products.all %}
+                                        <li>{{ product }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                            <td class="text-right flip">
+                                <a class="btn btn-default btn-sm" href="{% url "plugins:pretix_sideburn_core:membership_discounts.delete" organizer=request.event.organizer.slug event=request.event.slug pk=rule.pk %}">
+                                    {% trans "Delete" %}
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-collection">
+            <p>{% trans "You haven't created any equity discounts yet." %}</p>
+            <a href="{{ add_url }}" class="btn btn-primary btn-lg"><i class="fa fa-plus"></i> {% trans "Create an equity discount" %}</a>
+        </div>
+    {% endif %}
 {% endblock %}

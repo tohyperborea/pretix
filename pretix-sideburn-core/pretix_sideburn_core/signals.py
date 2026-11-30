@@ -207,10 +207,13 @@ def control_nav_membership_discounts(sender, request, **kwargs):
     event_kwargs = {"event": sender.slug, "organizer": sender.organizer.slug}
     return [
         {
-            "label": _("Discount Memberships"),
+            "label": _("Equity Discounts"),
             "parent": reverse("control:event.items", kwargs=event_kwargs),
             "url": reverse(route, kwargs=event_kwargs),
-            "active": request.resolver_match.view_name == route,
+            "active": (
+                request.resolver_match.view_name == route
+                or request.resolver_match.view_name.startswith(f"{route}.")
+            ),
         }
     ]
 

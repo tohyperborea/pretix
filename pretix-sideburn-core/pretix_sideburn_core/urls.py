@@ -4,13 +4,32 @@ from .denylist import (
     DenylistAddView, DenylistDeleteView, DenylistListView, DenylistUpdateView,
     denylist_customer_select2,
 )
-from .views import DeleteSelectedEntriesView, MembershipDiscountConfigView
+from .membership_discounts import (
+    MembershipDiscountCreateView, MembershipDiscountDeleteView,
+    MembershipDiscountListView, MembershipDiscountUpdateView,
+)
+from .views import DeleteSelectedEntriesView
 
 urlpatterns = [
     re_path(
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/membership-discounts/$",
-        MembershipDiscountConfigView.as_view(),
+        MembershipDiscountListView.as_view(),
         name="membership_discounts",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/membership-discounts/add/$",
+        MembershipDiscountCreateView.as_view(),
+        name="membership_discounts.add",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/membership-discounts/(?P<pk>\d+)/edit/$",
+        MembershipDiscountUpdateView.as_view(),
+        name="membership_discounts.edit",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/membership-discounts/(?P<pk>\d+)/delete/$",
+        MembershipDiscountDeleteView.as_view(),
+        name="membership_discounts.delete",
     ),
     re_path(
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/waitinglist/delete-selected/$",
