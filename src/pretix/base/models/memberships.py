@@ -66,7 +66,10 @@ class MembershipType(LoggedModel):
         return str(self.name)
 
     def allow_delete(self):
-        return not self.memberships.exists() and not self.granted_by.exists()
+        if self.memberships.exists() or self.granted_by.exists():
+            return False
+        discount_rules = getattr(self, 'discount_rules', None)
+        return discount_rules is None or not discount_rules.exists()
 
 
 class MembershipQuerySet(models.QuerySet):

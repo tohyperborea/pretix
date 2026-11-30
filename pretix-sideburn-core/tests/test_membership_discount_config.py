@@ -63,6 +63,42 @@ def test_membership_discount_config_access(client, config_event, permission, sta
         assert "Equity Discounts" in products.content.decode()
 
 
+def test_equity_group_management_from_discounts(client, config_event):
+    event = config_event()
+    organizer_kwargs = {"organizer": event.organizer.slug}
+    list_url = reverse("control:organizer.membershiptypes", kwargs=organizer_kwargs)
+    add_url = reverse("control:organizer.membershiptype.add", kwargs=organizer_kwargs)
+    form_url = rule_url(event, ".add")
+    assert b"Manage equity groups" not in client.get(rule_url(event)).content
+    assert b"Create an equity group" not in client.get(form_url).content
+
+    with scopes_disabled():
+        Team.objects.filter(organizer=event.organizer).update(all_organizer_permissions=True)
+
+    assert f'href="{list_url}"'.encode() in client.get(rule_url(event)).content
+    assert f'href="{add_url}"'.encode() in client.get(form_url).content
+    assert client.post(add_url, {"name_0": "Community group"}).url == list_url
+    assert b"Community group" in client.get(list_url).content
+    assert b"Community group" in client.get(form_url).content
+
+    with scopes_disabled():
+        membership_type = event.organizer.membership_types.get()
+        rule = event.membership_discount_rules.create(
+            membership_type=membership_type, label="Community discount", discount_percent=25,
+        )
+    delete_url = reverse(
+        "control:organizer.membershiptype.delete",
+        kwargs={**organizer_kwargs, "type": membership_type.pk},
+    )
+    assert client.post(delete_url).url == list_url
+    with scopes_disabled():
+        assert event.organizer.membership_types.filter(pk=membership_type.pk).exists()
+        rule.delete()
+    assert client.post(delete_url).url == list_url
+    with scopes_disabled():
+        assert not event.organizer.membership_types.exists()
+
+
 def test_membership_discount_crud(client, config_event):
     event = config_event()
     with scopes_disabled():

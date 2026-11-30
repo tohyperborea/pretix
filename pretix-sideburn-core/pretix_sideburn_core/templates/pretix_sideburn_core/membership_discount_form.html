@@ -11,6 +11,15 @@
         {% bootstrap_form_errors form %}
         {% bootstrap_field form.label layout="control" %}
         {% bootstrap_field form.membership_type layout="control" %}
+        {% if can_manage_equity_groups %}
+            <div class="form-group">
+                <div class="col-md-9 col-md-offset-3">
+                    <a href="{% url 'control:organizer.membershiptype.add' organizer=request.event.organizer.slug %}" target="_blank" rel="noopener">
+                        {% trans "Create an equity group (opens in a new tab)" %}
+                    </a>
+                </div>
+            </div>
+        {% endif %}
         {% bootstrap_field form.discount_percent layout="control" addon_after="%" %}
         {% bootstrap_field form.products layout="control" %}
         <div class="form-group submit-group">

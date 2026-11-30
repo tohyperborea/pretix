@@ -37,6 +37,13 @@ class MembershipDiscountViewMixin(EventPermissionRequiredMixin):
     def get_queryset(self):
         return self.request.event.membership_discount_rules.all()
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["can_manage_equity_groups"] = self.request.user.has_organizer_permission(
+            self.request.event.organizer, "organizer.settings.general:write", request=self.request,
+        )
+        return context
+
     def get_success_url(self):
         event = self.request.event
         return reverse(
