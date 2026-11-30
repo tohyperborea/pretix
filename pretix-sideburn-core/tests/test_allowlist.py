@@ -184,3 +184,27 @@ def test_allowlist_requires_customer_permission(client, env):
     client.login(email="limited@dummy.dummy", password="dummy")
     resp = client.get("/control/organizer/dummy/sideburn-core/allowlist/")
     assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_allowlist_denylist_permission_alone_is_not_enough(client, env):
+    with scopes_disabled():
+        denylist_user = User.objects.create_user("denylist@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Denylist only",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={
+                "organizer.sideburn_denylist:read": True,
+                "organizer.sideburn_denylist:write": True,
+            },
+        ).members.add(denylist_user)
+
+    client.login(email="denylist@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/allowlist/")
+    assert resp.status_code == 403
+    resp = client.get(
+        "/control/organizer/dummy/sideburn-core/allowlist/customers/select2/",
+        {"query": "john"},
+    )
+    assert resp.status_code == 403

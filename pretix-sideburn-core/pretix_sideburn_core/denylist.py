@@ -32,8 +32,7 @@ def customer_select_label(customer):
     return name or email or f"#{customer.identifier}"
 
 
-@organizer_permission_required("organizer.sideburn_denylist:write")
-def denylist_customer_select2(request, **kwargs):
+def customer_select2_response(request):
     query = request.GET.get("query", "")
     try:
         page = int(request.GET.get("page", "1"))
@@ -56,6 +55,11 @@ def denylist_customer_select2(request, **kwargs):
         ],
         "pagination": {"more": total >= (offset + pagesize)},
     })
+
+
+@organizer_permission_required("organizer.sideburn_denylist:write")
+def denylist_customer_select2(request, **kwargs):
+    return customer_select2_response(request)
 
 
 class DenylistFilterForm(FilterForm):

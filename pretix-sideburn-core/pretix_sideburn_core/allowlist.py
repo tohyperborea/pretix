@@ -11,12 +11,19 @@ from django_scopes.forms import SafeModelChoiceField
 from pretix.base.models import Customer
 from pretix.control.forms.filter import FilterForm
 from pretix.control.forms.widgets import Select2
-from pretix.control.permissions import OrganizerPermissionRequiredMixin
+from pretix.control.permissions import (
+    OrganizerPermissionRequiredMixin, organizer_permission_required,
+)
 from pretix.control.views import PaginationMixin
 from pretix.control.views.organizer import OrganizerDetailViewMixin
 
-from .denylist import customer_select_label
+from .denylist import customer_select2_response, customer_select_label
 from .models import CustomerAllowlistEntry
+
+
+@organizer_permission_required("organizer.customers:write")
+def allowlist_customer_select2(request, **kwargs):
+    return customer_select2_response(request)
 
 
 class AllowlistFilterForm(FilterForm):
