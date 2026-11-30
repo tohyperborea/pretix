@@ -4,9 +4,14 @@ from .denylist import (
     DenylistAddView, DenylistDeleteView, DenylistListView, DenylistUpdateView,
     denylist_customer_select2,
 )
-from .views import DeleteSelectedEntriesView
+from .views import DeleteSelectedEntriesView, MembershipDiscountConfigView
 
 urlpatterns = [
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/membership-discounts/$",
+        MembershipDiscountConfigView.as_view(),
+        name="membership_discounts",
+    ),
     re_path(
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/waitinglist/delete-selected/$",
         DeleteSelectedEntriesView.as_view(),

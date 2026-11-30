@@ -15,7 +15,7 @@ from pretix.base.signals import (
     event_copy_data, item_copy_data, waiting_list_send_voucher,
     waitinglist_entry_validate,
 )
-from pretix.control.signals import item_forms, nav_organizer, waitinglist_index_html
+from pretix.control.signals import item_forms, nav_event, nav_organizer, waitinglist_index_html
 from pretix.multidomain.urlreverse import eventreverse
 from pretix.presale.signals import (
     customer_order_actions, front_page_bottom, process_request,
@@ -196,6 +196,23 @@ def copy_item_dgm_settings(sender, source, target, **kwargs):
     set_dgm_leader_deadline(
         target.event, target.pk, dgm_leader_deadline(source.event, source.pk)
     )
+
+
+@receiver(nav_event, dispatch_uid="sideburn_core_nav_membership_discounts")
+def control_nav_membership_discounts(sender, request, **kwargs):
+    if "event.items:write" not in request.eventpermset:
+        return []
+
+    route = "plugins:pretix_sideburn_core:membership_discounts"
+    event_kwargs = {"event": sender.slug, "organizer": sender.organizer.slug}
+    return [
+        {
+            "label": _("Discount Memberships"),
+            "parent": reverse("control:event.items", kwargs=event_kwargs),
+            "url": reverse(route, kwargs=event_kwargs),
+            "active": request.resolver_match.view_name == route,
+        }
+    ]
 
 
 @receiver(nav_organizer, dispatch_uid="sideburn_core_nav_organizer_denylist")

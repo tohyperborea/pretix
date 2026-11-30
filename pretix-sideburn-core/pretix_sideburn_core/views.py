@@ -4,6 +4,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.generic import TemplateView
 
 from pretix.control.permissions import EventPermissionRequiredMixin
 
@@ -12,6 +13,11 @@ from .selected_delete import (
     VOUCHER_EXPIRE, delete_entries, entries_by_id, group_by_state,
     selected_entries,
 )
+
+
+class MembershipDiscountConfigView(EventPermissionRequiredMixin, TemplateView):
+    permission = "event.items:write"
+    template_name = "pretix_sideburn_core/membership_discount_config.html"
 
 
 class DeleteSelectedEntriesView(EventPermissionRequiredMixin, View):
