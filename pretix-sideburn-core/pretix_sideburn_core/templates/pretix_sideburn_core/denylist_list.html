@@ -1,9 +1,11 @@
 {% extends "pretixcontrol/organizers/base.html" %}
 {% load i18n %}
 {% load bootstrap3 %}
+{% load sideburn_core %}
 {% block title %}{% trans "Denylist" %}{% endblock %}
 {% block inner %}
     <h1>{% trans "Denylist" %}</h1>
+    {% access_list_tabs "denylist" %}
     <p class="help-block">
         {% blocktrans trimmed %}
             Customers who should not be able to buy tickets.
@@ -16,7 +18,7 @@
                     No customers are on the denylist yet.
                 {% endblocktrans %}
             </p>
-            {% if "organizer.customers:write" in request.orgapermset %}
+            {% if "organizer.sideburn_denylist:write" in request.orgapermset %}
                 <a href="{% url "plugins:pretix_sideburn_core:denylist.add" organizer=request.organizer.slug %}"
                    class="btn btn-primary btn-lg"><i class="fa fa-plus"></i> {% trans "Add to denylist" %}</a>
             {% endif %}
@@ -40,7 +42,7 @@
                 </div>
             </form>
         </div>
-        {% if "organizer.customers:write" in request.orgapermset %}
+        {% if "organizer.sideburn_denylist:write" in request.orgapermset %}
             <p>
                 <a href="{% url "plugins:pretix_sideburn_core:denylist.add" organizer=request.organizer.slug %}"
                    class="btn btn-default"><i class="fa fa-plus"></i> {% trans "Add to denylist" %}</a>
@@ -71,7 +73,7 @@
                         <td>{{ entry.notes|linebreaksbr }}</td>
                         <td>{{ entry.created }}</td>
                         <td class="text-right">
-                            {% if "organizer.customers:write" in request.orgapermset %}
+                            {% if "organizer.sideburn_denylist:write" in request.orgapermset %}
                                 <a href="{% url "plugins:pretix_sideburn_core:denylist.edit" organizer=request.organizer.slug pk=entry.pk %}"
                                    class="btn btn-default btn-sm" data-toggle="tooltip" title="{% trans "Edit notes" %}">
                                     <i class="fa fa-edit"></i>

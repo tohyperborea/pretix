@@ -5,7 +5,7 @@ from django.dispatch import receiver
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import get_template
-from django.urls import Resolver404, resolve, reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.utils.translation import gettext_lazy as _, gettext_noop
 from i18nfield.strings import LazyI18nString
 
@@ -207,19 +207,25 @@ def control_nav_organizer_allow_denylist(sender, request=None, **kwargs):
         and "organizer.customers:write" not in request.orgapermset
     ):
         return []
+
+    org_kwargs = {"organizer": request.organizer.slug}
+    try:
+        target_url = reverse(
+            "plugins:pretix_sideburn_core:allowlist", kwargs=org_kwargs
+        )
+    except NoReverseMatch:
+        # Until SID-223 registers allowlist URLs, fall back to denylist.
+        target_url = reverse(
+            "plugins:pretix_sideburn_core:denylist", kwargs=org_kwargs
+        )
+
     url = resolve(request.path_info)
-    customers_url = reverse(
-        "control:organizer.customers",
-        kwargs={"organizer": request.organizer.slug},
-    )
+    customers_url = reverse("control:organizer.customers", kwargs=org_kwargs)
     return [
         {
-            "label": _("Allow/Denylist"),
+            "label": _("Familiar faces"),
             "parent": customers_url,
-            "url": reverse(
-                "plugins:pretix_sideburn_core:denylist",
-                kwargs={"organizer": request.organizer.slug},
-            ),
+            "url": target_url,
             "active": (
                 url.namespace == "plugins:pretix_sideburn_core"
                 and (

@@ -32,7 +32,7 @@ def customer_select_label(customer):
     return name or email or f"#{customer.identifier}"
 
 
-@organizer_permission_required("organizer.customers:write")
+@organizer_permission_required("organizer.sideburn_denylist:write")
 def denylist_customer_select2(request, **kwargs):
     query = request.GET.get("query", "")
     try:
@@ -134,7 +134,7 @@ class DenylistListView(
 ):
     model = CustomerDenylistEntry
     template_name = "pretix_sideburn_core/denylist_list.html"
-    permission = "organizer.customers:read"
+    permission = "organizer.sideburn_denylist:read"
     context_object_name = "entries"
 
     def get_queryset(self):
@@ -163,7 +163,7 @@ class DenylistAddView(
     model = CustomerDenylistEntry
     form_class = DenylistAddForm
     template_name = "pretix_sideburn_core/denylist_add.html"
-    permission = "organizer.customers:write"
+    permission = "organizer.sideburn_denylist:write"
     context_object_name = "entry"
 
     def get_form_kwargs(self):
@@ -210,7 +210,7 @@ class DenylistUpdateView(
     model = CustomerDenylistEntry
     form_class = DenylistNotesForm
     template_name = "pretix_sideburn_core/denylist_edit.html"
-    permission = "organizer.customers:write"
+    permission = "organizer.sideburn_denylist:write"
     context_object_name = "entry"
 
     def get_object(self, queryset=None):
@@ -256,7 +256,7 @@ class DenylistDeleteView(
 ):
     model = CustomerDenylistEntry
     template_name = "pretix_sideburn_core/denylist_delete.html"
-    permission = "organizer.customers:write"
+    permission = "organizer.sideburn_denylist:write"
     context_object_name = "entry"
 
     def get_object(self, queryset=None):
