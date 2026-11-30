@@ -202,36 +202,31 @@ def copy_item_dgm_settings(sender, source, target, **kwargs):
 def control_nav_organizer_allow_denylist(sender, request=None, **kwargs):
     if not request.organizer.settings.customer_accounts:
         return []
-    has_customers = (
-        "organizer.customers:read" in request.orgapermset
-        or "organizer.customers:write" in request.orgapermset
-    )
-    has_denylist = (
-        "organizer.sideburn_denylist:read" in request.orgapermset
-        or "organizer.sideburn_denylist:write" in request.orgapermset
-    )
-    if not has_customers and not has_denylist:
+    # Denylist also requires customers:read, so nav stays under Customers.
+    if (
+        "organizer.customers:read" not in request.orgapermset
+        and "organizer.customers:write" not in request.orgapermset
+    ):
         return []
     url = resolve(request.path_info)
-    # Allowlist is customers-gated; denylist-only staff land on denylist.
-    target = "allowlist" if has_customers else "denylist"
-    item = {
-        "label": _("Allow/Denylist"),
-        "url": reverse(
-            f"plugins:pretix_sideburn_core:{target}",
-            kwargs={"organizer": request.organizer.slug},
-        ),
-        "active": (
-            url.namespace == "plugins:pretix_sideburn_core"
-            and (
-                url.url_name.startswith("denylist")
-                or url.url_name.startswith("allowlist")
-            )
-        ),
-    }
-    if has_customers:
-        item["parent"] = reverse(
-            "control:organizer.customers",
-            kwargs={"organizer": request.organizer.slug},
-        )
-    return [item]
+    customers_url = reverse(
+        "control:organizer.customers",
+        kwargs={"organizer": request.organizer.slug},
+    )
+    return [
+        {
+            "label": _("Allow/Denylist"),
+            "parent": customers_url,
+            "url": reverse(
+                "plugins:pretix_sideburn_core:allowlist",
+                kwargs={"organizer": request.organizer.slug},
+            ),
+            "active": (
+                url.namespace == "plugins:pretix_sideburn_core"
+                and (
+                    url.url_name.startswith("denylist")
+                    or url.url_name.startswith("allowlist")
+                )
+            ),
+        }
+    ]

@@ -187,7 +187,7 @@ def test_denylist_requires_denylist_permission(client, env):
 
 
 @pytest.mark.django_db
-def test_denylist_allows_dedicated_permission_without_customers(client, env):
+def test_denylist_requires_customers_read(client, env):
     with scopes_disabled():
         denylist_user = User.objects.create_user("denylist@dummy.dummy", "dummy")
         Team.objects.create(
@@ -195,6 +195,26 @@ def test_denylist_allows_dedicated_permission_without_customers(client, env):
             name="Denylist only",
             all_organizer_permissions=False,
             limit_organizer_permissions={
+                "organizer.sideburn_denylist:read": True,
+                "organizer.sideburn_denylist:write": True,
+            },
+        ).members.add(denylist_user)
+
+    client.login(email="denylist@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/denylist/")
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_denylist_allows_denylist_with_customers_read(client, env):
+    with scopes_disabled():
+        denylist_user = User.objects.create_user("denylist@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Denylist + customers read",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={
+                "organizer.customers:read": True,
                 "organizer.sideburn_denylist:read": True,
                 "organizer.sideburn_denylist:write": True,
             },
@@ -230,7 +250,10 @@ def test_denylist_read_only_cannot_add(client, env):
             organizer=env["organizer"],
             name="Denylist read",
             all_organizer_permissions=False,
-            limit_organizer_permissions={"organizer.sideburn_denylist:read": True},
+            limit_organizer_permissions={
+                "organizer.customers:read": True,
+                "organizer.sideburn_denylist:read": True,
+            },
         ).members.add(reader)
 
     client.login(email="reader@dummy.dummy", password="dummy")

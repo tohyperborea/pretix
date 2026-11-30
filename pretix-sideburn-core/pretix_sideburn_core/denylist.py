@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
@@ -32,6 +33,22 @@ def customer_select_label(customer):
     return name or email or f"#{customer.identifier}"
 
 
+def require_customers_read(request):
+    """Denylist entry points also need customers:read (customer accounts UI)."""
+    if not request.user.has_organizer_permission(
+        request.organizer, "organizer.customers:read", request=request
+    ):
+        raise PermissionDenied(_("You do not have permission to view this content."))
+
+
+class DenylistPermissionRequiredMixin(OrganizerPermissionRequiredMixin):
+    """``organizer.sideburn_denylist:*`` plus ``organizer.customers:read``."""
+
+    def dispatch(self, request, *args, **kwargs):
+        require_customers_read(request)
+        return super().dispatch(request, *args, **kwargs)
+
+
 def customer_select2_response(request):
     query = request.GET.get("query", "")
     try:
@@ -59,6 +76,7 @@ def customer_select2_response(request):
 
 @organizer_permission_required("organizer.sideburn_denylist:write")
 def denylist_customer_select2(request, **kwargs):
+    require_customers_read(request)
     return customer_select2_response(request)
 
 
@@ -134,7 +152,7 @@ class DenylistNotesForm(forms.ModelForm):
 
 
 class DenylistListView(
-    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, PaginationMixin, ListView
+    OrganizerDetailViewMixin, DenylistPermissionRequiredMixin, PaginationMixin, ListView
 ):
     model = CustomerDenylistEntry
     template_name = "pretix_sideburn_core/denylist_list.html"
@@ -162,7 +180,7 @@ class DenylistListView(
 
 
 class DenylistAddView(
-    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, CreateView
+    OrganizerDetailViewMixin, DenylistPermissionRequiredMixin, CreateView
 ):
     model = CustomerDenylistEntry
     form_class = DenylistAddForm
@@ -209,7 +227,7 @@ class DenylistAddView(
 
 
 class DenylistUpdateView(
-    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, UpdateView
+    OrganizerDetailViewMixin, DenylistPermissionRequiredMixin, UpdateView
 ):
     model = CustomerDenylistEntry
     form_class = DenylistNotesForm
@@ -256,7 +274,7 @@ class DenylistUpdateView(
 
 
 class DenylistDeleteView(
-    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, CompatDeleteView
+    OrganizerDetailViewMixin, DenylistPermissionRequiredMixin, CompatDeleteView
 ):
     model = CustomerDenylistEntry
     template_name = "pretix_sideburn_core/denylist_delete.html"
