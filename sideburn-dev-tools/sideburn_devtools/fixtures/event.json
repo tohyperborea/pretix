@@ -36,7 +36,7 @@
             "location": "{\"en\": \"Stone Mills, ON\", \"fr\": \"Stone Mills, ON\"}",
             "geo_lat": null,
             "geo_lon": null,
-            "plugins": "pretix.plugins.sendmail,pretix.plugins.statistics,pretix.plugins.checkinlists,pretix.plugins.autocheckin,pretix.plugins.ticketoutputpdf,pretix.plugins.manualpayment,pretix.plugins.stripe,pretix_regex_validation,pretix.plugins.reports",
+            "plugins": "pretix.plugins.sendmail,pretix.plugins.statistics,pretix.plugins.checkinlists,pretix.plugins.autocheckin,pretix.plugins.ticketoutputpdf,pretix.plugins.manualpayment,pretix.plugins.stripe,pretix_regex_validation,pretix.plugins.reports,pretix_sideburn_core,pretix_sideburn_lottery",
             "comment": null,
             "has_subevents": false,
             "seating_plan": null,
