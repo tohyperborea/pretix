@@ -223,45 +223,6 @@ def test_denylist_allows_dedicated_permission_without_customers(client, env):
 
 
 @pytest.mark.django_db
-def test_familiar_faces_nav_uses_customers_permission(client, env):
-    with scopes_disabled():
-        customers_only = User.objects.create_user("cust@dummy.dummy", "dummy")
-        Team.objects.create(
-            organizer=env["organizer"],
-            name="Customers only",
-            all_organizer_permissions=False,
-            limit_organizer_permissions={
-                "organizer.customers:read": True,
-                "organizer.customers:write": True,
-            },
-        ).members.add(customers_only)
-
-        denylist_only = User.objects.create_user("deny@dummy.dummy", "dummy")
-        Team.objects.create(
-            organizer=env["organizer"],
-            name="Denylist only nav",
-            all_organizer_permissions=False,
-            limit_organizer_permissions={
-                "organizer.sideburn_denylist:read": True,
-            },
-        ).members.add(denylist_only)
-
-    client.login(email="cust@dummy.dummy", password="dummy")
-    resp = client.get("/control/organizer/dummy/")
-    assert resp.status_code == 200
-    content = resp.content.decode()
-    assert "Familiar faces" in content
-    # Allowlist routes not registered yet → fallback denylist URL
-    assert "/sideburn-core/denylist/" in content
-
-    client.logout()
-    client.login(email="deny@dummy.dummy", password="dummy")
-    resp = client.get("/control/organizer/dummy/")
-    assert resp.status_code == 200
-    assert "Familiar faces" not in resp.content.decode()
-
-
-@pytest.mark.django_db
 def test_denylist_read_only_cannot_add(client, env):
     with scopes_disabled():
         reader = User.objects.create_user("reader@dummy.dummy", "dummy")

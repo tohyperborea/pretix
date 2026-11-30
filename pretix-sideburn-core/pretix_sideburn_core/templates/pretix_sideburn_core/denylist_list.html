@@ -1,11 +1,9 @@
 {% extends "pretixcontrol/organizers/base.html" %}
 {% load i18n %}
 {% load bootstrap3 %}
-{% load sideburn_core %}
 {% block title %}{% trans "Denylist" %}{% endblock %}
 {% block inner %}
     <h1>{% trans "Denylist" %}</h1>
-    {% access_list_tabs "denylist" %}
     <p class="help-block">
         {% blocktrans trimmed %}
             Customers who should not be able to buy tickets.
