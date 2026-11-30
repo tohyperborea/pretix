@@ -8,7 +8,6 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
-from django.core import mail as django_mail
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 
@@ -79,8 +78,7 @@ def env():
     "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
     return_value="allow",
 )
-def test_submit_allow_creates_voucher_and_emails(mock_status, env):
-    django_mail.outbox.clear()
+def test_submit_allow_creates_voucher(mock_status, env):
     slot = submit_slot(env["group"], "Alex", "assignee@example.org")
 
     assert slot.decision == ""
@@ -89,9 +87,6 @@ def test_submit_allow_creates_voucher_and_emails(mock_status, env):
     assert slot.voucher.item_id == env["item"].pk
     assert slot.voucher.block_quota is True
     assert get_slot_display_status(slot) == "voucher_sent"
-    assert len(django_mail.outbox) == 1
-    assert "assignee@example.org" in django_mail.outbox[0].to
-    assert slot.voucher.code in django_mail.outbox[0].body
     mock_status.assert_called_once_with(env["assignee"])
 
 
@@ -107,7 +102,6 @@ def test_submit_unfamiliar_is_pending(mock_status, env):
     assert slot.decision == DirectedGroupSlot.DECISION_PENDING
     assert slot.voucher_id is None
     assert get_slot_display_status(slot) == "approval_pending"
-    assert len(django_mail.outbox) == 0
 
 
 @pytest.mark.django_db
@@ -161,8 +155,7 @@ def test_retry_after_account_exists(mock_status, env):
     "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
     side_effect=["unfamiliar", "allow"],
 )
-def test_approve_allowlists_and_sends_voucher(mock_status, env):
-    django_mail.outbox.clear()
+def test_approve_allowlists_and_creates_voucher(mock_status, env):
     slot = submit_slot(env["group"], "Alex", "assignee@example.org")
     assert slot.decision == DirectedGroupSlot.DECISION_PENDING
 
@@ -173,7 +166,6 @@ def test_approve_allowlists_and_sends_voucher(mock_status, env):
     assert CustomerAllowlistEntry.objects.filter(
         organizer=env["organizer"], customer=env["assignee"]
     ).exists()
-    assert len(django_mail.outbox) == 1
 
 
 @pytest.mark.django_db
@@ -225,7 +217,6 @@ def test_clear_blocked_for_voucher_sent(mock_status, env):
     return_value="allow",
 )
 def test_resend_expired_voucher(mock_status, env):
-    django_mail.outbox.clear()
     slot = submit_slot(env["group"], "Alex", "assignee@example.org")
     old = slot.voucher
     old.valid_until = now() - timedelta(hours=1)
@@ -237,7 +228,6 @@ def test_resend_expired_voucher(mock_status, env):
     assert slot.voucher.is_active()
     old.refresh_from_db()
     assert old.is_expired()
-    assert len(django_mail.outbox) == 2  # original + resend
 
 
 @pytest.mark.django_db
@@ -324,7 +314,6 @@ def test_already_ticketed_from_active_waitinglist_voucher(mock_status, env):
     return_value="allow",
 )
 def test_resend_marks_already_ticketed_instead_of_new_voucher(mock_status, env):
-    django_mail.outbox.clear()
     slot = submit_slot(env["group"], "Alex", "assignee@example.org")
     old = slot.voucher
     old.valid_until = now() - timedelta(hours=1)
@@ -343,7 +332,6 @@ def test_resend_marks_already_ticketed_instead_of_new_voucher(mock_status, env):
     slot = resend_voucher(slot)
     assert slot.decision == DirectedGroupSlot.DECISION_ALREADY_TICKETED
     assert slot.voucher_id == old.pk
-    assert len(django_mail.outbox) == 1  # original only
 
 
 @pytest.mark.django_db

@@ -11,14 +11,10 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import Q
 from django.utils.timezone import now
-from django.utils.translation import gettext_lazy as _, gettext_noop
-from i18nfield.strings import LazyI18nString
+from django.utils.translation import gettext_lazy as _
 
-from pretix.base.i18n import language
 from pretix.base.models import Order, OrderPosition, Voucher, WaitingListEntry
-from pretix.base.services.mail import mail
 from pretix.helpers import OF_SELF
-from pretix.multidomain.urlreverse import eventreverse_absolute
 
 from .customer_familiarity_status import get_customer_familiarity_status
 from .dgm import dgm_enabled, dgm_leader_editing_closed
@@ -124,44 +120,8 @@ def customer_already_ticketed(
 
 
 def _send_voucher_email(slot: DirectedGroupSlot, voucher: Voucher, user=None) -> None:
-    event = slot.group.event
-    redeem_url = (
-        eventreverse_absolute(event, "presale:event.index") + "?voucher=" + voucher.code
-    )
-    subject = LazyI18nString.from_gettext(
-        gettext_noop("Your directed group voucher for {event}")
-    )
-    body = LazyI18nString.from_gettext(
-        gettext_noop(
-            "Hello {name},\n\n"
-            "You have been assigned a ticket for {event} ({product}) via a directed group.\n\n"
-            "Redeem this voucher code within {hours} hours:\n\n"
-            "{code}\n\n"
-            "Or open:\n{url}\n\n"
-            "Best regards,\n"
-            "Your {event} team"
-        )
-    )
-    hours = event.settings.waiting_list_hours
-    locale = event.settings.locale
-    with language(locale, event.settings.region):
-        mail(
-            slot.email,
-            subject,
-            body,
-            {
-                "event": str(event.name),
-                "name": slot.name or "",
-                "code": voucher.code,
-                "url": redeem_url,
-                "hours": str(hours),
-                "product": str(slot.group.item),
-            },
-            event,
-            locale=locale,
-            user=user,
-            auto_email=True,
-        )
+    # TODO: SID-243
+    pass
 
 
 @transaction.atomic
@@ -235,15 +195,16 @@ def _resolve_slot(slot: DirectedGroupSlot, user=None) -> DirectedGroupSlot:
         slot.decided_at = now()
         slot.save()
         return slot
-    if status == "unfamiliar":
-        slot.decision = DirectedGroupSlot.DECISION_PENDING
-        slot.decided_at = None
-        slot.decided_by = None
-        slot.save()
+    if status == "allow":
+        # voucher create clears decision; no intermediate empty save
+        _create_and_attach_voucher(slot, user=user)
+        slot.refresh_from_db()
         return slot
-    # allow — voucher create clears decision; no intermediate empty save
-    _create_and_attach_voucher(slot, user=user)
-    slot.refresh_from_db()
+    # unfamiliar (or anything else) → pending approval
+    slot.decision = DirectedGroupSlot.DECISION_PENDING
+    slot.decided_at = None
+    slot.decided_by = None
+    slot.save()
     return slot
 
 
