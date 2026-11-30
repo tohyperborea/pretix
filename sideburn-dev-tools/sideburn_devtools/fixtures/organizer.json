@@ -3,7 +3,7 @@
         "model": "pretixbase.organizer",
         "pk": 1,
         "fields": {
-            "name": "SideBurn Staging",
+            "name": "Sideburn Staging Organizer",
             "slug": "sideburnstage"
         }
     },
