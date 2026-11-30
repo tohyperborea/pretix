@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -16,6 +17,7 @@ from pretix.control.permissions import (
 )
 from pretix.control.views import PaginationMixin
 from pretix.control.views.organizer import OrganizerDetailViewMixin
+from pretix.helpers.compat import CompatDeleteView
 
 from .denylist import customer_select2_response, customer_select_label
 from .models import CustomerAllowlistEntry
@@ -161,3 +163,48 @@ class AllowlistAddView(
         )
         messages.success(self.request, _("The customer has been added to the allowlist."))
         return response
+
+
+class AllowlistDeleteView(
+    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, CompatDeleteView
+):
+    model = CustomerAllowlistEntry
+    template_name = "pretix_sideburn_core/allowlist_delete.html"
+    permission = "organizer.customers:write"
+    context_object_name = "entry"
+
+    def get_object(self, queryset=None):
+        return get_object_or_404(
+            CustomerAllowlistEntry.objects.filter(
+                organizer=self.request.organizer
+            ).select_related("customer"),
+            pk=self.kwargs.get("pk"),
+        )
+
+    def get_success_url(self):
+        return reverse(
+            "plugins:pretix_sideburn_core:allowlist",
+            kwargs={"organizer": self.request.organizer.slug},
+        )
+
+    @transaction.atomic
+    def form_valid(self, form):
+        customer = self.object.customer
+        data = {
+            "customer": customer.pk,
+            "customer_identifier": customer.identifier,
+            "customer_email": customer.email,
+            "entry": self.object.pk,
+        }
+        self.request.organizer.log_action(
+            "pretix_sideburn_core.allowlist.removed",
+            user=self.request.user,
+            data=data,
+        )
+        customer.log_action(
+            "pretix_sideburn_core.allowlist.removed",
+            user=self.request.user,
+            data=data,
+        )
+        messages.success(self.request, _("The customer has been removed from the allowlist."))
+        return super().form_valid(form)

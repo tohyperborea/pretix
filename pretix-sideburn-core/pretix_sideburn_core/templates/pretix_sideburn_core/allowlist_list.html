@@ -7,8 +7,7 @@
     {% include "pretix_sideburn_core/fragment/access_list_tabs.html" with active_tab="allowlist" %}
     <p class="help-block">
         {% blocktrans trimmed %}
-            Customers known from past attendance or added manually. There is no remove
-            action — put someone on the denylist to stop treating them as allowlisted.
+            Customers known from past attendance or added manually.
         {% endblocktrans %}
     </p>
     {% if entries|length == 0 and not filter_form.filtered %}
@@ -57,6 +56,7 @@
                     <th>{% trans "Name" %}</th>
                     <th>{% trans "Source" %}</th>
                     <th>{% trans "Added" %}</th>
+                    <th></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -77,10 +77,18 @@
                             {% endif %}
                         </td>
                         <td>{{ entry.created }}</td>
+                        <td class="text-right">
+                            {% if "organizer.customers:write" in request.orgapermset %}
+                                <a href="{% url "plugins:pretix_sideburn_core:allowlist.delete" organizer=request.organizer.slug pk=entry.pk %}"
+                                   class="btn btn-danger btn-sm" data-toggle="tooltip" title="{% trans "Remove" %}">
+                                    <i class="fa fa-trash"></i>
+                                </a>
+                            {% endif %}
+                        </td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5">{% trans "No allowlist entries match your search." %}</td>
+                        <td colspan="6">{% trans "No allowlist entries match your search." %}</td>
                     </tr>
                 {% endfor %}
                 </tbody>

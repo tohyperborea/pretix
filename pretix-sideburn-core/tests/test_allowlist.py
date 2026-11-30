@@ -1,12 +1,11 @@
 """
-Organizer customer allowlist: list, search, manual add, uniqueness; no remove.
+Organizer customer allowlist: list, search, manual add/remove, uniqueness.
 
 Run from the monorepo:
     cd src && pytest ../pretix-sideburn-core/tests/test_allowlist.py -v
 """
 import pytest
 from django.db import IntegrityError
-from django.urls import NoReverseMatch, reverse
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 
@@ -81,7 +80,7 @@ def test_allowlist_list_and_search(client, env):
     assert "Allowlist" in content
     assert "Manual" in content
     assert "Automatic" in content
-    assert "fa-trash" not in content
+    assert "fa-trash" in content
     assert "/sideburn-core/allowlist/" in content
     assert "/sideburn-core/denylist/" in content
 
@@ -127,7 +126,7 @@ def test_allowlist_manual_add(client, env):
 
 
 @pytest.mark.django_db
-def test_allowlist_has_no_remove_route(client, env):
+def test_allowlist_remove(client, env):
     with scopes_disabled():
         entry = CustomerAllowlistEntry.objects.create(
             organizer=env["organizer"],
@@ -136,18 +135,16 @@ def test_allowlist_has_no_remove_route(client, env):
         )
 
     client.login(email="dummy@dummy.dummy", password="dummy")
-    # No delete URL is registered for allowlist entries.
-    with pytest.raises(NoReverseMatch):
-        reverse(
-            "plugins:pretix_sideburn_core:allowlist.delete",
-            kwargs={"organizer": "dummy", "pk": entry.pk},
-        )
+    resp = client.get(
+        "/control/organizer/dummy/sideburn-core/allowlist/{}/delete/".format(entry.pk)
+    )
+    assert resp.status_code == 200
     resp = client.post(
         "/control/organizer/dummy/sideburn-core/allowlist/{}/delete/".format(entry.pk)
     )
-    assert resp.status_code == 404
+    assert resp.status_code == 302
     with scopes_disabled():
-        assert CustomerAllowlistEntry.objects.filter(pk=entry.pk).exists()
+        assert not CustomerAllowlistEntry.objects.filter(pk=entry.pk).exists()
 
 
 @pytest.mark.django_db
