@@ -5,9 +5,11 @@
             {% trans "Allowlist" %}
         </a>
     </li>
-    <li role="presentation" {% if active_tab == "denylist" %}class="active"{% endif %}>
-        <a href="{% url "plugins:pretix_sideburn_core:denylist" organizer=request.organizer.slug %}">
-            {% trans "Denylist" %}
-        </a>
-    </li>
+    {% if "organizer.sideburn_denylist:read" in request.orgapermset or "organizer.sideburn_denylist:write" in request.orgapermset %}
+        <li role="presentation" {% if active_tab == "denylist" %}class="active"{% endif %}>
+            <a href="{% url "plugins:pretix_sideburn_core:denylist" organizer=request.organizer.slug %}">
+                {% trans "Denylist" %}
+            </a>
+        </li>
+    {% endif %}
 </ul>

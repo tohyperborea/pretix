@@ -187,6 +187,28 @@ def test_allowlist_requires_customer_permission(client, env):
 
 
 @pytest.mark.django_db
+def test_allowlist_hides_denylist_tab_without_denylist_permission(client, env):
+    with scopes_disabled():
+        customers_only = User.objects.create_user("customers@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Customers only",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={
+                "organizer.customers:read": True,
+                "organizer.customers:write": True,
+            },
+        ).members.add(customers_only)
+
+    client.login(email="customers@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/allowlist/")
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "/sideburn-core/allowlist/" in content
+    assert "/sideburn-core/denylist/" not in content
+
+
+@pytest.mark.django_db
 def test_allowlist_denylist_permission_alone_is_not_enough(client, env):
     with scopes_disabled():
         denylist_user = User.objects.create_user("denylist@dummy.dummy", "dummy")

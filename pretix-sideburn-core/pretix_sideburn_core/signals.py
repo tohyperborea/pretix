@@ -213,9 +213,13 @@ def control_nav_organizer_allow_denylist(sender, request=None, **kwargs):
         "control:organizer.customers",
         kwargs={"organizer": request.organizer.slug},
     )
+    has_denylist = (
+        "organizer.sideburn_denylist:read" in request.orgapermset
+        or "organizer.sideburn_denylist:write" in request.orgapermset
+    )
     return [
         {
-            "label": _("Allow/Denylist"),
+            "label": _("Allowlist/Denylist") if has_denylist else _("Allowlist"),
             "parent": customers_url,
             "url": reverse(
                 "plugins:pretix_sideburn_core:allowlist",
