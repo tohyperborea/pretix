@@ -202,7 +202,6 @@ def copy_item_dgm_settings(sender, source, target, **kwargs):
 def control_nav_organizer_allow_denylist(sender, request=None, **kwargs):
     if not request.organizer.settings.customer_accounts:
         return []
-    # Denylist also requires customers:read, so nav stays under Customers.
     if (
         "organizer.customers:read" not in request.orgapermset
         and "organizer.customers:write" not in request.orgapermset
