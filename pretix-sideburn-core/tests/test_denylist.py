@@ -167,16 +167,74 @@ def test_denylist_customer_select2_shows_name_and_email(client, env):
 
 
 @pytest.mark.django_db
-def test_denylist_requires_customer_permission(client, env):
+def test_denylist_requires_denylist_permission(client, env):
     with scopes_disabled():
         limited = User.objects.create_user("limited@dummy.dummy", "dummy")
         Team.objects.create(
             organizer=env["organizer"],
-            name="No customers",
+            name="No denylist",
             all_organizer_permissions=False,
-            limit_organizer_permissions={"organizer.settings.general:write": True},
+            limit_organizer_permissions={
+                "organizer.settings.general:write": True,
+                "organizer.customers:read": True,
+                "organizer.customers:write": True,
+            },
         ).members.add(limited)
 
     client.login(email="limited@dummy.dummy", password="dummy")
     resp = client.get("/control/organizer/dummy/sideburn-core/denylist/")
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_denylist_allows_dedicated_permission_without_customers(client, env):
+    with scopes_disabled():
+        denylist_user = User.objects.create_user("denylist@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Denylist only",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={
+                "organizer.sideburn_denylist:read": True,
+                "organizer.sideburn_denylist:write": True,
+            },
+        ).members.add(denylist_user)
+        CustomerDenylistEntry.objects.create(
+            organizer=env["organizer"],
+            customer=env["customer"],
+            notes="blocked",
+            created_by=env["user"],
+        )
+
+    client.login(email="denylist@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/denylist/")
+    assert resp.status_code == 200
+    assert env["customer"].identifier in resp.content.decode()
+
+    resp = client.post(
+        "/control/organizer/dummy/sideburn-core/denylist/add/",
+        {"customer": env["other"].pk, "notes": "also blocked"},
+    )
+    assert resp.status_code == 302
+    with scopes_disabled():
+        assert CustomerDenylistEntry.objects.filter(
+            organizer=env["organizer"], customer=env["other"]
+        ).exists()
+
+
+@pytest.mark.django_db
+def test_denylist_read_only_cannot_add(client, env):
+    with scopes_disabled():
+        reader = User.objects.create_user("reader@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Denylist read",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={"organizer.sideburn_denylist:read": True},
+        ).members.add(reader)
+
+    client.login(email="reader@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/denylist/")
+    assert resp.status_code == 200
+    resp = client.get("/control/organizer/dummy/sideburn-core/denylist/add/")
     assert resp.status_code == 403
