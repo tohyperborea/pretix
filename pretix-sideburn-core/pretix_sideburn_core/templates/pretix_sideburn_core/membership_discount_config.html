@@ -4,6 +4,13 @@
 {% block title %}{% trans "Equity Discounts" %}{% endblock %}
 {% block inside %}
     <h1>{% trans "Equity Discounts" %}</h1>
+    {% if can_manage_membership_types %}
+        <p>
+            <a class="btn btn-default" href="{% url 'control:organizer.membershiptypes' organizer=request.event.organizer.slug %}">
+                {% trans "Manage membership types" %}
+            </a>
+        </p>
+    {% endif %}
     {% url "plugins:pretix_sideburn_core:membership_discounts.add" organizer=request.event.organizer.slug event=request.event.slug as add_url %}
     {% if rules %}
         <p><a href="{{ add_url }}" class="btn btn-default"><i class="fa fa-plus"></i> {% trans "Create an equity discount" %}</a></p>
@@ -12,7 +19,7 @@
                 <thead>
                     <tr>
                         <th>{% trans "Label" %}</th>
-                        <th>{% trans "Equity group" %}</th>
+                        <th>{% trans "Membership type" %}</th>
                         <th>{% trans "Discount percentage" %}</th>
                         <th>{% trans "Products" %}</th>
                         <th class="action-col"><span class="sr-only">{% trans "Actions" %}</span></th>

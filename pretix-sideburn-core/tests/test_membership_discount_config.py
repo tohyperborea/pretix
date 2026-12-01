@@ -63,6 +63,25 @@ def test_membership_discount_config_access(client, config_event, permission, sta
         assert "Equity Discounts" in products.content.decode()
 
 
+def test_membership_type_management_from_discounts(client, config_event):
+    event = config_event()
+    organizer_kwargs = {"organizer": event.organizer.slug}
+    list_url = reverse("control:organizer.membershiptypes", kwargs=organizer_kwargs)
+    add_url = reverse("control:organizer.membershiptype.add", kwargs=organizer_kwargs)
+    form_url = rule_url(event, ".add")
+    assert b"Manage membership types" not in client.get(rule_url(event)).content
+    assert b"Create a membership type" not in client.get(form_url).content
+
+    with scopes_disabled():
+        Team.objects.filter(organizer=event.organizer).update(all_organizer_permissions=True)
+
+    assert f'href="{list_url}"'.encode() in client.get(rule_url(event)).content
+    assert f'href="{add_url}"'.encode() in client.get(form_url).content
+    assert client.post(add_url, {"name_0": "Community group"}).url == list_url
+    assert b"Community group" in client.get(list_url).content
+    assert b"Community group" in client.get(form_url).content
+
+
 def test_membership_discount_crud(client, config_event):
     event = config_event()
     with scopes_disabled():
