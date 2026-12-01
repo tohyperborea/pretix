@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pretix.base.models import OrderPosition
+from pretix.base.models import Order, OrderPosition
 
 from .models import DirectedGroupSlot
 
@@ -29,6 +29,9 @@ def get_slot_display_status(slot: DirectedGroupSlot) -> SlotDisplayStatus:
     Workflow decisions (no_account / already_ticketed / rejected / pending) win over
     voucher/order state. After a voucher is sent, decision is cleared and status comes
     from the voucher and its order positions.
+
+    ``ticket_purchased`` requires a paid order; unpaid/pending orders stay
+    ``voucher_sent``.
     """
     if slot.decision == DirectedGroupSlot.DECISION_NO_ACCOUNT:
         return "no_account"
@@ -43,7 +46,9 @@ def get_slot_display_status(slot: DirectedGroupSlot) -> SlotDisplayStatus:
     if voucher is None:
         return "empty"
 
-    if OrderPosition.objects.filter(voucher=voucher).exists():
+    if OrderPosition.objects.filter(
+        voucher=voucher, order__status=Order.STATUS_PAID
+    ).exists():
         return "ticket_purchased"
     if OrderPosition.all.filter(voucher=voucher, canceled=True).exists():
         return "ticket_canceled"

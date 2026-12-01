@@ -174,6 +174,14 @@ def test_slot_display_status_voucher_paths(env):
     )
     assert get_slot_display_status(slot) == "ticket_purchased"
 
+    order.status = Order.STATUS_PENDING
+    order.save(update_fields=["status"])
+    assert get_slot_display_status(slot) == "voucher_sent"
+
+    order.status = Order.STATUS_PAID
+    order.save(update_fields=["status"])
+    assert get_slot_display_status(slot) == "ticket_purchased"
+
     pos.canceled = True
     pos.save(update_fields=["canceled"])
     voucher.redeemed = 0
