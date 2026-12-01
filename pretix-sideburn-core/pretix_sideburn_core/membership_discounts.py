@@ -15,7 +15,6 @@ class MembershipDiscountForm(forms.ModelForm):
     class Meta:
         model = DiscountGrantingMembershipRule
         fields = ("label", "membership_type", "discount_percent", "products")
-        labels = {"membership_type": _("Equity group")}
         field_classes = {"products": ItemMultipleChoiceField}
         widgets = {
             "products": forms.CheckboxSelectMultiple(
@@ -39,7 +38,7 @@ class MembershipDiscountViewMixin(EventPermissionRequiredMixin):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["can_manage_equity_groups"] = self.request.user.has_organizer_permission(
+        context["can_manage_membership_types"] = self.request.user.has_organizer_permission(
             self.request.event.organizer, "organizer.settings.general:write", request=self.request,
         )
         return context

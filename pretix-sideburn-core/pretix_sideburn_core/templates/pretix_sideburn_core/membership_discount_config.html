@@ -4,10 +4,10 @@
 {% block title %}{% trans "Equity Discounts" %}{% endblock %}
 {% block inside %}
     <h1>{% trans "Equity Discounts" %}</h1>
-    {% if can_manage_equity_groups %}
+    {% if can_manage_membership_types %}
         <p>
             <a class="btn btn-default" href="{% url 'control:organizer.membershiptypes' organizer=request.event.organizer.slug %}">
-                {% trans "Manage equity groups" %}
+                {% trans "Manage membership types" %}
             </a>
         </p>
     {% endif %}
@@ -19,7 +19,7 @@
                 <thead>
                     <tr>
                         <th>{% trans "Label" %}</th>
-                        <th>{% trans "Equity group" %}</th>
+                        <th>{% trans "Membership type" %}</th>
                         <th>{% trans "Discount percentage" %}</th>
                         <th>{% trans "Products" %}</th>
                         <th class="action-col"><span class="sr-only">{% trans "Actions" %}</span></th>
