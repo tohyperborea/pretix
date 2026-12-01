@@ -200,6 +200,19 @@ def test_clear_denied(mock_status, env):
 @scopes_disabled()
 @mock.patch(
     "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="unfamiliar",
+)
+def test_clear_approval_pending(mock_status, env):
+    pending = submit_slot(env["group"], "Pat", "assignee@example.org")
+    assert get_slot_display_status(pending) == "approval_pending"
+    clear_slot(pending)
+    assert not DirectedGroupSlot.objects.filter(pk=pending.pk).exists()
+
+
+@pytest.mark.django_db
+@scopes_disabled()
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
     return_value="allow",
 )
 def test_clear_blocked_for_voucher_sent(mock_status, env):

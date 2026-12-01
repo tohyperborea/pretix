@@ -27,6 +27,7 @@ CLEARABLE_STATUSES = frozenset({
     "already_ticketed",
     "voucher_expired",
     "ticket_canceled",
+    "approval_pending",
 })
 
 
