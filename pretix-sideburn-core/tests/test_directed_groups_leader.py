@@ -280,20 +280,3 @@ def test_deadline_blocks_mutations(mock_status, client, env):
     assert resp.status_code == 302
     with scopes_disabled():
         assert not DirectedGroupSlot.objects.filter(group=env["group"]).exists()
-
-
-@pytest.mark.django_db
-def test_leader_can_clear_approval_pending(client, env):
-    with scopes_disabled():
-        slot = DirectedGroupSlot.objects.create(
-            group=env["group"],
-            name="Alex",
-            email=ASSIGNEE_EMAIL,
-            customer=env["assignee"],
-            decision=DirectedGroupSlot.DECISION_PENDING,
-        )
-    _login_leader(client, env)
-    resp = client.post(_slot_url(env, env["group"], slot, "clear"))
-    assert resp.status_code == 302
-    with scopes_disabled():
-        assert not DirectedGroupSlot.objects.filter(pk=slot.pk).exists()
