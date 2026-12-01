@@ -250,6 +250,8 @@ def test_nav_and_permissions(client, env):
 
 @pytest.mark.django_db
 def test_category_inline_crud(client, env):
+    from pretix.base.models import LogEntry
+
     client.login(email="admin@example.org", password="admin")
     list_url = _url("directed_groups", env["event"])
 
@@ -261,6 +263,10 @@ def test_category_inline_crud(client, env):
     assert resp.url == list_url
     with scopes_disabled():
         cat = env["event"].directed_group_categories.get(name="Villages")
+        assert LogEntry.objects.filter(
+            event=env["event"],
+            action_type="pretix_sideburn_core.directed_group_category.added",
+        ).exists()
 
     resp = client.post(
         _url("directed_groups.categories.edit", env["event"], pk=cat.pk),
@@ -270,6 +276,10 @@ def test_category_inline_crud(client, env):
     with scopes_disabled():
         cat.refresh_from_db()
         assert cat.name == "Villages renamed"
+        assert LogEntry.objects.filter(
+            event=env["event"],
+            action_type="pretix_sideburn_core.directed_group_category.changed",
+        ).exists()
 
     resp = client.post(
         _url("directed_groups.categories.delete", env["event"], pk=cat.pk)
@@ -279,6 +289,10 @@ def test_category_inline_crud(client, env):
         assert not env["event"].directed_group_categories.filter(pk=cat.pk).exists()
         env["group"].refresh_from_db()
         assert env["group"].category_id == env["category"].pk
+        assert LogEntry.objects.filter(
+            event=env["event"],
+            action_type="pretix_sideburn_core.directed_group_category.deleted",
+        ).exists()
 
 
 @pytest.mark.django_db
@@ -357,6 +371,36 @@ def test_group_crud_dgm_item_only(client, env):
     with scopes_disabled():
         group.refresh_from_db()
         assert group.name == "New Camp Edited"
+        assert group.slot_count == 4
+
+    with scopes_disabled():
+        DirectedGroupSlot.objects.create(
+            group=group,
+            name="Occupied",
+            email="occupied@example.org",
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        DirectedGroupSlot.objects.create(
+            group=group,
+            name="Also",
+            email="also@example.org",
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+    resp = client.post(
+        edit_url,
+        {
+            "name": "New Camp Edited",
+            "item": env["item"].pk,
+            "variation": "",
+            "category": env["category"].pk,
+            "leader": env["leader"].pk,
+            "slot_count": "1",
+        },
+    )
+    assert resp.status_code == 200
+    assert b"slots already assigned" in resp.content
+    with scopes_disabled():
+        group.refresh_from_db()
         assert group.slot_count == 4
 
     delete_url = _url("directed_groups.delete", env["event"], pk=group.pk)
@@ -684,7 +728,7 @@ def test_list_leader_ticketed_checkmark(client, env):
     with scopes_disabled():
         order = Order.objects.create(
             event=env["event"],
-            status=Order.STATUS_PAID,
+            status=Order.STATUS_PENDING,
             expires=now() + timedelta(days=1),
             total=100,
             customer=env["leader"],
@@ -695,6 +739,16 @@ def test_list_leader_ticketed_checkmark(client, env):
             item=env["item"],
             price=100,
         )
+
+    resp = client.get(list_url)
+    content = resp.content.decode()
+    assert "fa-exclamation-circle" in content
+    assert "Leader has no ticket" in content
+    assert "fa-check-circle" not in content
+
+    with scopes_disabled():
+        order.status = Order.STATUS_PAID
+        order.save(update_fields=["status"])
 
     resp = client.get(list_url)
     assert resp.status_code == 200

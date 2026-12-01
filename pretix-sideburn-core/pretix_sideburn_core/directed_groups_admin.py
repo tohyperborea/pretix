@@ -158,25 +158,67 @@ def _leader_has_group_slot(group: DirectedGroup, leader) -> bool:
     return group.slots.filter(q).exists()
 
 
-def _leader_has_ticket(group: DirectedGroup) -> bool:
-    """True if the leader holds a non-canceled paid/pending position for the group product."""
-    leader = group.leader
-    if leader is None:
-        return False
-    email = (leader.email or "").strip()
-    pos_qs = OrderPosition.objects.filter(
-        order__event_id=group.event_id,
-        item_id=group.item_id,
+def _leader_ticketed_group_pks(groups) -> set[int]:
+    """
+    Return PKs of groups whose leader holds a non-canceled *paid* position for the
+    group product (and variation when set). One query for the whole list.
+    """
+    candidates = [g for g in groups if g.leader_id]
+    if not candidates:
+        return set()
+
+    event_id = candidates[0].event_id
+    leader_ids = {g.leader_id for g in candidates}
+    emails = {
+        (g.leader.email or "").strip().lower()
+        for g in candidates
+        if g.leader and (g.leader.email or "").strip()
+    }
+
+    identity = Q(order__customer_id__in=leader_ids)
+    if emails:
+        identity |= Q(attendee_email__in=emails) | Q(order__email__in=emails)
+
+    positions = OrderPosition.objects.filter(
+        order__event_id=event_id,
+        item_id__in={g.item_id for g in candidates},
         canceled=False,
-        order__status__in=(Order.STATUS_PAID, Order.STATUS_PENDING),
-    ).filter(
-        Q(order__customer=leader)
-        | Q(attendee_email__iexact=email)
-        | Q(order__email__iexact=email)
+        order__status=Order.STATUS_PAID,
+    ).filter(identity).values_list(
+        "order__customer_id",
+        "attendee_email",
+        "order__email",
+        "item_id",
+        "variation_id",
     )
-    if group.variation_id:
-        pos_qs = pos_qs.filter(variation_id=group.variation_id)
-    return pos_qs.exists()
+
+    rows = list(positions)
+    ticketed = set()
+    for group in candidates:
+        email = (group.leader.email or "").strip().lower() if group.leader else ""
+        for customer_id, attendee_email, order_email, item_id, variation_id in rows:
+            if item_id != group.item_id:
+                continue
+            if group.variation_id and variation_id != group.variation_id:
+                continue
+            if customer_id == group.leader_id:
+                ticketed.add(group.pk)
+                break
+            if not email:
+                continue
+            for raw in (attendee_email, order_email):
+                if raw and raw.strip().lower() == email:
+                    ticketed.add(group.pk)
+                    break
+            else:
+                continue
+            break
+    return ticketed
+
+
+def _leader_has_ticket(group: DirectedGroup) -> bool:
+    """True if the leader holds a non-canceled paid position for the group product."""
+    return group.pk in _leader_ticketed_group_pks([group])
 
 
 def _slot_customer_choices(group: DirectedGroup) -> list[dict]:
@@ -325,6 +367,19 @@ class DirectedGroupForm(forms.ModelForm):
             raise forms.ValidationError(_("Select a product from this event."))
         return item
 
+    def clean_slot_count(self):
+        slot_count = self.cleaned_data["slot_count"]
+        if self.instance.pk:
+            used = self.instance.slots.count()
+            if slot_count < used:
+                raise forms.ValidationError(
+                    _(
+                        "Slot count cannot be lower than the %(count)d slots already assigned."
+                    )
+                    % {"count": used}
+                )
+        return slot_count
+
 
 class SetLeaderForm(forms.Form):
     """Assign a leader from the list-page quick-add modal (leader required)."""
@@ -416,9 +471,10 @@ class DirectedGroupListView(DgmAdminMixin, ListView):
         by_category = {category.pk: [] for category in categories}
         uncategorized = []
         set_leader_meta = {}
+        leader_ticketed = _leader_ticketed_group_pks(ctx["groups"])
         for group in ctx["groups"]:
             group.slot_stats = _group_slot_stats(group)
-            group.leader_ticketed = _leader_has_ticket(group)
+            group.leader_ticketed = group.pk in leader_ticketed
             if group.category_id in by_category:
                 by_category[group.category_id].append(group)
             else:
@@ -838,7 +894,12 @@ class CategoryAddView(DgmAdminMixin, View):
         if request.event.directed_group_categories.filter(name__iexact=name).exists():
             messages.error(request, _("A category with this name already exists."))
             return redirect(_groups_list_url(request))
-        DirectedGroupCategory.objects.create(event=request.event, name=name)
+        category = DirectedGroupCategory.objects.create(event=request.event, name=name)
+        request.event.log_action(
+            "pretix_sideburn_core.directed_group_category.added",
+            user=request.user,
+            data={"category": category.pk, "name": category.name},
+        )
         messages.success(request, _("The category has been created."))
         return redirect(_groups_list_url(request))
 
@@ -862,8 +923,18 @@ class CategoryRenameView(DgmAdminMixin, View):
         ):
             messages.error(request, _("A category with this name already exists."))
             return redirect(_groups_list_url(request))
+        old_name = category.name
         category.name = name
         category.save(update_fields=["name"])
+        request.event.log_action(
+            "pretix_sideburn_core.directed_group_category.changed",
+            user=request.user,
+            data={
+                "category": category.pk,
+                "old_name": old_name,
+                "name": category.name,
+            },
+        )
         messages.success(request, _("The category has been renamed."))
         return redirect(_groups_list_url(request))
 
@@ -876,6 +947,12 @@ class CategoryDeleteView(DgmAdminMixin, View):
             DirectedGroupCategory.objects.filter(event=request.event),
             pk=kwargs["pk"],
         )
+        data = {"category": category.pk, "name": category.name}
         category.delete()
+        request.event.log_action(
+            "pretix_sideburn_core.directed_group_category.deleted",
+            user=request.user,
+            data=data,
+        )
         messages.success(request, _("The category has been deleted."))
         return redirect(_groups_list_url(request))
