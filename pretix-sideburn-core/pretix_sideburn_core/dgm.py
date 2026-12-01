@@ -20,6 +20,11 @@ def dgm_enabled(event, item_id) -> bool:
     return event.settings.get(_enabled_key(item_id), as_type=bool, default=False)
 
 
+def dgm_enabled_items(event):
+    """Return event products with Directed Group Management enabled."""
+    return [item for item in event.items.all() if dgm_enabled(event, item.pk)]
+
+
 def set_dgm_enabled(event, item_id, enabled: bool) -> None:
     if enabled:
         event.settings.set(_enabled_key(item_id), True)

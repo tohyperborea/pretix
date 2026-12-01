@@ -1,0 +1,4 @@
+{% load i18n %}
+{% blocktrans trimmed with ticketed=stats.ticketed total=stats.slot_count %}
+    {{ ticketed }}/{{ total }} ticketed
+{% endblocktrans %}

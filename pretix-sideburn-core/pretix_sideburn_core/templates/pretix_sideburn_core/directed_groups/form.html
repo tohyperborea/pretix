@@ -1,0 +1,27 @@
+{% extends "pretixcontrol/event/base.html" %}
+{% load i18n %}
+{% load bootstrap3 %}
+{% block title %}
+    {% if group %}{% trans "Edit directed group" %}{% else %}{% trans "Create a directed group" %}{% endif %}
+{% endblock %}
+{% block content %}
+    <h1>
+        {% if group %}{% trans "Edit directed group" %}{% else %}{% trans "Create a directed group" %}{% endif %}
+    </h1>
+    <form method="post" class="form-horizontal">
+        {% csrf_token %}
+        {% bootstrap_form_errors form %}
+        {% bootstrap_field form.name layout="control" %}
+        {% bootstrap_field form.item layout="control" %}
+        {% bootstrap_field form.variation layout="control" %}
+        {% bootstrap_field form.category layout="control" %}
+        {% bootstrap_field form.leader layout="control" %}
+        {% bootstrap_field form.reserve_leader_slot layout="control" %}
+        {% bootstrap_field form.slot_count layout="control" %}
+        <div class="form-group submit-group">
+            <a href="{% url "plugins:pretix_sideburn_core:directed_groups" organizer=request.event.organizer.slug event=request.event.slug %}"
+               class="btn btn-default btn-cancel">{% trans "Cancel" %}</a>
+            <button type="submit" class="btn btn-primary btn-save">{% trans "Save" %}</button>
+        </div>
+    </form>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% load i18n %}
+<tr>
+    <td>
+        <a href="{% url "plugins:pretix_sideburn_core:directed_groups.detail" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}">
+            {{ group.name }}
+        </a>
+    </td>
+    <td>
+        {{ group.item }}
+        {% if group.variation %} – {{ group.variation }}{% endif %}
+    </td>
+    <td>
+        {% if group.leader %}
+            {% if group.leader.name and group.leader.email %}
+                {{ group.leader.name }} ({{ group.leader.email }})
+            {% else %}
+                {{ group.leader.name|default:group.leader.email }}
+            {% endif %}
+            {% if group.leader_ticketed %}
+                <i class="fa fa-check-circle text-success" aria-hidden="true"
+                   title="{% trans "Leader has a ticket" %}"></i>
+                <span class="sr-only">{% trans "Leader has a ticket" %}</span>
+            {% else %}
+                <i class="fa fa-exclamation-circle text-warning" aria-hidden="true"
+                   title="{% trans "Leader has no ticket" %}"></i>
+                <span class="sr-only">{% trans "Leader has no ticket" %}</span>
+            {% endif %}
+        {% elif can_write %}
+            <button type="button" class="btn btn-success btn-xs"
+                    title="{% trans "Add leader" %}"
+                    data-dgm-set-leader
+                    data-dgm-group-pk="{{ group.pk }}"
+                    data-dgm-group-name="{{ group.name }}"
+                    data-dgm-set-leader-url="{% url "plugins:pretix_sideburn_core:directed_groups.set_leader" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}">
+                <i class="fa fa-plus" aria-hidden="true"></i>
+                <span class="sr-only">{% trans "Add leader" %}</span>
+            </button>
+        {% else %}
+            –
+        {% endif %}
+    </td>
+    <td>{% include "pretix_sideburn_core/directed_groups/fragment_slot_stats.html" with stats=group.slot_stats %}</td>
+    <td>
+        {% if group.pending_count %}
+            <span class="label label-warning">{{ group.pending_count }}</span>
+        {% else %}
+            0
+        {% endif %}
+    </td>
+    <td class="text-right flip">
+        {% if can_write %}
+            <a class="btn btn-default btn-sm" href="{% url "plugins:pretix_sideburn_core:directed_groups.edit" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}">
+                {% trans "Edit" %}
+            </a>
+            <a class="btn btn-danger btn-sm" href="{% url "plugins:pretix_sideburn_core:directed_groups.delete" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}">
+                {% trans "Delete" %}
+            </a>
+        {% endif %}
+    </td>
+</tr>

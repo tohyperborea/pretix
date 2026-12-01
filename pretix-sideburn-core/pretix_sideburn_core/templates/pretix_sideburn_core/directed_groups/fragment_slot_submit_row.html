@@ -1,0 +1,23 @@
+{% load i18n %}
+{% if can_write and group.slots_remaining %}
+    <tr>
+        <td colspan="5">
+            <button type="button" class="btn btn-default btn-sm"
+                    data-dgm-slot-add="account"
+                    data-dgm-group-name="{{ group.name }}"
+                    data-dgm-submit-url="{% url "plugins:pretix_sideburn_core:directed_groups.submit_customer" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}"
+                    data-dgm-next="{{ next_url }}">
+                <i class="fa fa-plus" aria-hidden="true"></i>
+                {% trans "Add by account" %}
+            </button>
+            <button type="button" class="btn btn-default btn-sm"
+                    data-dgm-slot-add="email"
+                    data-dgm-group-name="{{ group.name }}"
+                    data-dgm-submit-url="{% url "plugins:pretix_sideburn_core:directed_groups.submit" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}"
+                    data-dgm-next="{{ next_url }}">
+                <i class="fa fa-plus" aria-hidden="true"></i>
+                {% trans "Add by email" %}
+            </button>
+        </td>
+    </tr>
+{% endif %}

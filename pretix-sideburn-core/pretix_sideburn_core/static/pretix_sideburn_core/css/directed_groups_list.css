@@ -1,0 +1,50 @@
+.dgm-collapse-panel > .panel-heading > .dgm-collapse-toggle,
+.dgm-category-panel > .panel-heading > .dgm-category-toggle {
+    float: left;
+    margin: -2px 6px 0 0;
+    padding: 0 4px;
+    font-size: 16px;
+    line-height: 1.4;
+    color: inherit;
+}
+
+.dgm-collapse-panel > .panel-heading > .dgm-collapse-title,
+.dgm-collapse-panel > .panel-heading .dgm-category-display > .dgm-collapse-title,
+.dgm-category-panel > .panel-heading > .dgm-collapse-title,
+.dgm-category-panel > .panel-heading .dgm-category-display > .dgm-collapse-title {
+    display: inline;
+    margin: 0;
+    font-size: 16px;
+}
+
+.dgm-collapse-panel > .panel-heading .dgm-category-display,
+.dgm-category-panel > .panel-heading .dgm-category-display {
+    overflow: hidden;
+}
+
+/* Distinct from Bootstrap label-warning (yellow) for attention-without-failure states */
+.label.label-dgm-orange {
+    background-color: #e67e22;
+}
+
+#dgm-set-leader-modal .dgm-set-leader-group-name {
+    margin-left: 4px;
+}
+
+.dgm-decision-modal-icon {
+    margin: 8px 0 16px;
+    font-size: 48px;
+    line-height: 1;
+}
+
+.dgm-decision-modal-icon.dgm-decision-approve {
+    color: #5cb85c;
+}
+
+.dgm-decision-modal-icon.dgm-decision-reject {
+    color: #d9534f;
+}
+
+#dgm-decision-modal .dgm-decision-confirm .fa {
+    margin-right: 4px;
+}
