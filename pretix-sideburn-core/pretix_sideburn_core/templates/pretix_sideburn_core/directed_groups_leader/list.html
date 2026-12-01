@@ -1,0 +1,131 @@
+{% extends "pretixpresale/event/base.html" %}
+{% load i18n %}
+{% load icon %}
+{% load eventurl %}
+{% block title %}{% trans "Directed groups" %}{% endblock %}
+{% block content %}
+    <h2>
+        {% icon "users" %}
+        {% trans "Directed groups" %}
+    </h2>
+    {% for section in group_sections %}
+        <section class="blank-after" aria-labelledby="dgm-group-{{ section.group.pk }}">
+            <h3 id="dgm-group-{{ section.group.pk }}">
+                {{ section.group.name }}
+                <small class="text-muted">
+                    {{ section.group.item }}
+                    {% if section.group.variation %} – {{ section.group.variation }}{% endif %}
+                </small>
+            </h3>
+            <p class="help-block">
+                {% blocktrans trimmed with used=section.slot_rows|length total=section.group.slot_count remaining=section.slots_remaining %}
+                    {{ used }} of {{ total }} slots filled ({{ remaining }} remaining)
+                {% endblocktrans %}
+            </p>
+            {% if section.editing_closed %}
+                <p class="text-warning">
+                    {% if not section.dgm_enabled %}
+                        {% trans "Directed Group Management is disabled for this product. You can view assignments but cannot change them." %}
+                    {% else %}
+                        {% trans "The leader deadline for this product has passed. You can view assignments but cannot change them." %}
+                    {% endif %}
+                </p>
+            {% endif %}
+            <div class="table-responsive">
+                <table class="table table-condensed">
+                            <thead>
+                                <tr>
+                                    <th>{% trans "Name" %}</th>
+                                    <th>{% trans "Email" %}</th>
+                                    <th>{% trans "Status" %}</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in section.slot_rows %}
+                                    <tr>
+                                        <td>{{ row.slot.name }}</td>
+                                        <td>{{ row.slot.email }}</td>
+                                <td>
+                                    <span class="label {{ row.status_label_class }}">{{ row.status_label }}</span>
+                                    {% if row.status_help %}
+                                        <span class="text-muted" data-toggle="tooltip" data-placement="top"
+                                              title="{{ row.status_help }}">
+                                            {% icon "question-circle" %}
+                                            <span class="sr-only">{{ row.status_help }}</span>
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-right">
+                                    {% if row.can_retry or row.can_resend or row.can_clear %}
+                                        <form method="post" class="form-inline">
+                                            {% csrf_token %}
+                                            <div class="btn-group">
+                                                {% if row.can_retry %}
+                                                    <button type="submit" class="btn btn-default btn-sm"
+                                                            formaction="{% eventurl request.event "plugins:pretix_sideburn_core:directed_groups.leader.slot" group_pk=section.group.pk slot_pk=row.slot.pk action="retry" %}">
+                                                        {% trans "Retry" %}
+                                                    </button>
+                                                {% endif %}
+                                                {% if row.can_resend %}
+                                                    <button type="submit" class="btn btn-default btn-sm"
+                                                            formaction="{% eventurl request.event "plugins:pretix_sideburn_core:directed_groups.leader.slot" group_pk=section.group.pk slot_pk=row.slot.pk action="resend" %}">
+                                                        {% trans "Resend" %}
+                                                    </button>
+                                                {% endif %}
+                                                {% if row.can_clear %}
+                                                    <button type="submit" class="btn btn-danger btn-sm"
+                                                            formaction="{% eventurl request.event "plugins:pretix_sideburn_core:directed_groups.leader.slot" group_pk=section.group.pk slot_pk=row.slot.pk action="clear" %}"
+                                                            onclick="return confirm('{% trans "Clear this slot?" %}');">
+                                                        {% trans "Clear" %}
+                                                    </button>
+                                                {% endif %}
+                                            </div>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-muted">{% trans "No assignees yet." %}</td>
+                            </tr>
+                        {% endfor %}
+                        {% if section.submit_form %}
+                            <tr>
+                                <td colspan="4">
+                                    <form method="post" class="form-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="group" value="{{ section.group.pk }}">
+                                        <div class="form-group">
+                                            <label class="sr-only" for="{{ section.submit_form.name.id_for_label }}">{% trans "Name" %}</label>
+                                            <input type="text" name="{{ section.submit_form.name.html_name }}"
+                                                   id="{{ section.submit_form.name.id_for_label }}"
+                                                   class="form-control input-sm" placeholder="{% trans "Name" %}"
+                                                   maxlength="255" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="sr-only" for="{{ section.submit_form.email.id_for_label }}">{% trans "Email" %}</label>
+                                            <input type="email" name="{{ section.submit_form.email.html_name }}"
+                                                   id="{{ section.submit_form.email.id_for_label }}"
+                                                   class="form-control input-sm" placeholder="{% trans "Email" %}"
+                                                   required>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm">
+                                            {% trans "Submit" %}
+                                        </button>
+                                        <span class="text-muted">
+                                            {% blocktrans trimmed with remaining=section.slots_remaining %}
+                                                {{ remaining }} slots remaining
+                                            {% endblocktrans %}
+                                        </span>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% if not forloop.last %}<hr>{% endif %}
+    {% endfor %}
+{% endblock %}
