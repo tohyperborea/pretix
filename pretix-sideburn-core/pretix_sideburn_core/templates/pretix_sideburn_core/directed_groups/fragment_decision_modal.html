@@ -1,0 +1,38 @@
+{% load i18n %}
+{# Shared approve/reject confirmation; opened by directed_groups_list.js #}
+<div class="modal fade" id="dgm-decision-modal" tabindex="-1" role="dialog"
+     aria-labelledby="dgm-decision-modal-title"
+     data-title-approve="{% trans "Approve assignment" %}"
+     data-title-reject="{% trans "Reject assignment" %}"
+     data-message-approve="{% trans "Approve the assignment for “{name}”?" %}"
+     data-message-reject="{% trans "Reject the assignment for “{name}”?" %}"
+     data-message-approve-fallback="{% trans "Approve this assignment?" %}"
+     data-message-reject-fallback="{% trans "Reject this assignment?" %}">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4 class="modal-title" id="dgm-decision-modal-title"></h4>
+            </div>
+            <div class="modal-body text-center">
+                <div class="dgm-decision-modal-icon" aria-hidden="true">
+                    <i class="fa fa-fw"></i>
+                </div>
+                <p class="dgm-decision-modal-message lead"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">{% trans "Cancel" %}</button>
+                <button type="button" class="btn btn-success btn-lg dgm-decision-confirm dgm-decision-confirm-approve hidden">
+                    <i class="fa fa-check" aria-hidden="true"></i>
+                    {% trans "Approve" %}
+                </button>
+                <button type="button" class="btn btn-danger btn-lg dgm-decision-confirm dgm-decision-confirm-reject hidden">
+                    <i class="fa fa-times" aria-hidden="true"></i>
+                    {% trans "Reject" %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

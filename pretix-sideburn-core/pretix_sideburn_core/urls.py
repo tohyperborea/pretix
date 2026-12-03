@@ -7,6 +7,13 @@ from .denylist import (
     DenylistAddView, DenylistDeleteView, DenylistListView, DenylistUpdateView,
     denylist_customer_select2,
 )
+from .directed_groups_admin import (
+    CategoryAddView, CategoryDeleteView, CategoryRenameView,
+    DirectedGroupCategoryDetailView, DirectedGroupCreateView,
+    DirectedGroupDeleteView, DirectedGroupDetailView, DirectedGroupListView,
+    DirectedGroupSetLeaderView, DirectedGroupSlotActionView,
+    DirectedGroupUpdateView, dgm_customer_select2,
+)
 from .membership_discounts import (
     MembershipDiscountCreateView, MembershipDiscountDeleteView,
     MembershipDiscountListView, MembershipDiscountUpdateView,
@@ -38,6 +45,78 @@ urlpatterns = [
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/waitinglist/delete-selected/$",
         DeleteSelectedEntriesView.as_view(),
         name="delete_selected_entries",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/$",
+        DirectedGroupListView.as_view(),
+        name="directed_groups",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/categories/add/$",
+        CategoryAddView.as_view(),
+        name="directed_groups.categories.add",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/categories/(?P<pk>\d+)/$",
+        DirectedGroupCategoryDetailView.as_view(),
+        name="directed_groups.category",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/categories/(?P<pk>\d+)/edit/$",
+        CategoryRenameView.as_view(),
+        name="directed_groups.categories.edit",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/categories/(?P<pk>\d+)/delete/$",
+        CategoryDeleteView.as_view(),
+        name="directed_groups.categories.delete",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/customers/select2/$",
+        dgm_customer_select2,
+        name="directed_groups.customers.select2",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/add/$",
+        DirectedGroupCreateView.as_view(),
+        name="directed_groups.add",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/$",
+        DirectedGroupDetailView.as_view(),
+        name="directed_groups.detail",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/edit/$",
+        DirectedGroupUpdateView.as_view(),
+        name="directed_groups.edit",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/set-leader/$",
+        DirectedGroupSetLeaderView.as_view(),
+        name="directed_groups.set_leader",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/delete/$",
+        DirectedGroupDeleteView.as_view(),
+        name="directed_groups.delete",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/slots/(?P<slot_pk>\d+)/(?P<action>approve|reject|retry|resend|clear|edit)/$",
+        DirectedGroupSlotActionView.as_view(),
+        name="directed_groups.slot_action",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/submit/$",
+        DirectedGroupSlotActionView.as_view(),
+        name="directed_groups.submit",
+        kwargs={"action": "submit"},
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/(?P<pk>\d+)/submit-customer/$",
+        DirectedGroupSlotActionView.as_view(),
+        name="directed_groups.submit_customer",
+        kwargs={"action": "submit_customer"},
     ),
     re_path(
         r"^control/organizer/(?P<organizer>[^/]+)/sideburn-core/allowlist/$",

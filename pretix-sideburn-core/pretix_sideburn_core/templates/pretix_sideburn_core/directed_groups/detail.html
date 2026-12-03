@@ -1,0 +1,93 @@
+{% extends "pretixcontrol/event/base.html" %}
+{% load i18n %}
+{% load bootstrap3 %}
+{% load static %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block custom_header %}
+    <link rel="stylesheet" type="text/css" href="{% static "pretix_sideburn_core/css/directed_groups_list.css" %}">
+{% endblock %}
+{% block content %}
+    <h1>
+        {{ group.name }}
+        {% if can_write %}
+            <a href="{% url "plugins:pretix_sideburn_core:directed_groups.edit" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}"
+               class="btn btn-default btn-sm">
+                <i class="fa fa-edit"></i> {% trans "Edit" %}
+            </a>
+        {% endif %}
+    </h1>
+    <p>
+        {% if group.category %}
+            <a href="{% url "plugins:pretix_sideburn_core:directed_groups.category" organizer=request.event.organizer.slug event=request.event.slug pk=group.category.pk %}">
+                &larr; {% blocktrans trimmed with name=group.category.name %}Back to {{ name }}{% endblocktrans %}
+            </a>
+        {% else %}
+            <a href="{% url "plugins:pretix_sideburn_core:directed_groups" organizer=request.event.organizer.slug event=request.event.slug %}">
+                &larr; {% trans "All directed groups" %}
+            </a>
+        {% endif %}
+    </p>
+    <dl class="dl-horizontal">
+        <dt>{% trans "Product" %}</dt>
+        <dd>
+            {{ group.item }}
+            {% if group.variation %} – {{ group.variation }}{% endif %}
+        </dd>
+        <dt>{% trans "Category" %}</dt>
+        <dd>
+            {% if group.category %}
+                <a href="{% url "plugins:pretix_sideburn_core:directed_groups.category" organizer=request.event.organizer.slug event=request.event.slug pk=group.category.pk %}">
+                    {{ group.category }}
+                </a>
+            {% else %}
+                –
+            {% endif %}
+        </dd>
+        <dt>{% trans "Leader" %}</dt>
+        <dd>
+            {% if group.leader %}
+                {% if group.leader.name and group.leader.email %}
+                    {{ group.leader.name }} ({{ group.leader.email }})
+                {% else %}
+                    {{ group.leader.name|default:group.leader.email }}
+                {% endif %}
+            {% else %}
+                –
+            {% endif %}
+        </dd>
+        <dt>{% trans "Slots" %}</dt>
+        <dd>{% include "pretix_sideburn_core/directed_groups/fragment_slot_stats.html" with stats=slot_stats %}</dd>
+    </dl>
+
+    <h2>{% trans "Assignments" %}</h2>
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>{% trans "Account name" %}</th>
+                    <th>{% trans "Email" %}</th>
+                    <th>{% trans "Submitted name" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th class="action-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in slot_rows %}
+                    {% include "pretix_sideburn_core/directed_groups/fragment_slot_row.html" %}
+                {% empty %}
+                    {% if not can_write or not group.slots_remaining %}
+                        <tr>
+                            <td colspan="5" class="text-muted">{% trans "No assignments yet." %}</td>
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+                {% include "pretix_sideburn_core/directed_groups/fragment_slot_submit_row.html" %}
+            </tbody>
+        </table>
+    </div>
+    {% include "pretix_sideburn_core/directed_groups/fragment_decision_modal.html" %}
+    {% if can_write and slot_submit_form %}
+        {% include "pretix_sideburn_core/directed_groups/fragment_slot_add_modals.html" %}
+    {% endif %}
+    <script type="text/javascript" src="{% static "pretix_sideburn_core/js/directed_groups_list.js" %}"></script>
+{% endblock %}

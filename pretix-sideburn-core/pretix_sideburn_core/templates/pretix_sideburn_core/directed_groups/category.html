@@ -1,0 +1,122 @@
+{% extends "pretixcontrol/event/base.html" %}
+{% load i18n %}
+{% load bootstrap3 %}
+{% load static %}
+{% block title %}{% blocktrans trimmed with name=category.name %}Directed Groups – {{ name }}{% endblocktrans %}{% endblock %}
+{% block custom_header %}
+    <link rel="stylesheet" type="text/css" href="{% static "pretix_sideburn_core/css/directed_groups_list.css" %}">
+{% endblock %}
+{% block content %}
+    <h1>
+        {% blocktrans trimmed with name=category.name %}Directed Groups – {{ name }}{% endblocktrans %}
+    </h1>
+    <p>
+        <a href="{% url "plugins:pretix_sideburn_core:directed_groups" organizer=request.event.organizer.slug event=request.event.slug %}">
+            &larr; {% trans "All directed groups" %}
+        </a>
+    </p>
+
+    {% if group_sections %}
+        <p>
+            <button type="button" class="btn btn-default btn-sm" data-dgm-expand-all>
+                {% trans "Expand all" %}
+            </button>
+            <button type="button" class="btn btn-default btn-sm" data-dgm-collapse-all>
+                {% trans "Collapse all" %}
+            </button>
+            {% if can_write %}
+                <a href="{% url "plugins:pretix_sideburn_core:directed_groups.add" organizer=request.event.organizer.slug event=request.event.slug %}?category={{ category.pk }}"
+                   class="btn btn-default btn-sm">
+                    <i class="fa fa-plus"></i> {% trans "Create a directed group" %}
+                </a>
+            {% endif %}
+        </p>
+
+        {% for section in group_sections %}
+            {% with group=section.group %}
+                <div class="panel panel-default dgm-collapse-panel">
+                    <div class="panel-heading clearfix">
+                        <button type="button" class="btn btn-link btn-xs dgm-collapse-toggle"
+                                data-toggle="collapse" data-target="#dgm-group-{{ group.pk }}"
+                                aria-expanded="false" title="{% trans "Expand or collapse" %}">
+                            <i class="fa fa-caret-right" aria-hidden="true"></i>
+                            <span class="sr-only">{% trans "Expand or collapse" %}</span>
+                        </button>
+                        <h3 class="panel-title dgm-collapse-title">
+                            <a href="{% url "plugins:pretix_sideburn_core:directed_groups.detail" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}">
+                                {{ group.name }}
+                            </a>
+                            <small class="text-muted">
+                                {% include "pretix_sideburn_core/directed_groups/fragment_slot_stats.html" with stats=group.slot_stats %}
+                                {% if group.pending_count %}
+                                    · <span class="label label-warning">{{ group.pending_count }} {% trans "needs approval" %}</span>
+                                {% endif %}
+                                {% if group.leader %}
+                                    · {% if group.leader.name and group.leader.email %}{{ group.leader.name }} ({{ group.leader.email }}){% else %}{{ group.leader.name|default:group.leader.email }}{% endif %}
+                                {% endif %}
+                            </small>
+                        </h3>
+                        {% if can_write %}
+                            <div class="btn-group pull-right flip">
+                                <a class="btn btn-default btn-xs"
+                                   href="{% url "plugins:pretix_sideburn_core:directed_groups.edit" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}"
+                                   title="{% trans "Edit" %}">
+                                    <i class="fa fa-edit" aria-hidden="true"></i>
+                                    <span class="sr-only">{% trans "Edit" %}</span>
+                                </a>
+                                <a class="btn btn-danger btn-xs"
+                                   href="{% url "plugins:pretix_sideburn_core:directed_groups.delete" organizer=request.event.organizer.slug event=request.event.slug pk=group.pk %}"
+                                   title="{% trans "Delete" %}">
+                                    <i class="fa fa-trash" aria-hidden="true"></i>
+                                    <span class="sr-only">{% trans "Delete" %}</span>
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div id="dgm-group-{{ group.pk }}" class="collapse">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>{% trans "Account name" %}</th>
+                                        <th>{% trans "Email" %}</th>
+                                        <th>{% trans "Submitted name" %}</th>
+                                        <th>{% trans "Status" %}</th>
+                                        <th class="action-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in section.slot_rows %}
+                                        {% include "pretix_sideburn_core/directed_groups/fragment_slot_row.html" %}
+                                    {% empty %}
+                                        {% if not can_write or not group.slots_remaining %}
+                                            <tr>
+                                                <td colspan="5" class="text-muted">{% trans "No assignments yet." %}</td>
+                                            </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                    {% include "pretix_sideburn_core/directed_groups/fragment_slot_submit_row.html" %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            {% endwith %}
+        {% endfor %}
+    {% else %}
+        <div class="empty-collection">
+            <p>{% trans "No directed groups in this category yet." %}</p>
+            {% if can_write %}
+                <a href="{% url "plugins:pretix_sideburn_core:directed_groups.add" organizer=request.event.organizer.slug event=request.event.slug %}?category={{ category.pk }}"
+                   class="btn btn-primary btn-lg">
+                    <i class="fa fa-plus"></i> {% trans "Create a directed group" %}
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+    {% include "pretix_sideburn_core/directed_groups/fragment_decision_modal.html" %}
+    {% if can_write and slot_submit_form %}
+        {% include "pretix_sideburn_core/directed_groups/fragment_slot_add_modals.html" %}
+    {% endif %}
+    <script type="text/javascript" src="{% static "pretix_sideburn_core/js/directed_groups_list.js" %}"></script>
+{% endblock %}

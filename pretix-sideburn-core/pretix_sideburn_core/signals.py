@@ -218,6 +218,40 @@ def control_nav_membership_discounts(sender, request, **kwargs):
     ]
 
 
+@receiver(nav_event, dispatch_uid="sideburn_core_nav_directed_groups")
+def control_nav_directed_groups(sender, request, **kwargs):
+    if not request.organizer.settings.customer_accounts:
+        return []
+    if not request.user.has_organizer_permission(
+        request.organizer, "organizer.customers:read", request=request
+    ):
+        return []
+    if not (
+        request.user.has_organizer_permission(
+            request.organizer, "organizer.sideburn_denylist:read", request=request
+        )
+        or request.user.has_organizer_permission(
+            request.organizer, "organizer.sideburn_denylist:write", request=request
+        )
+    ):
+        return []
+
+    route = "plugins:pretix_sideburn_core:directed_groups"
+    event_kwargs = {"event": sender.slug, "organizer": sender.organizer.slug}
+    url = resolve(request.path_info)
+    return [
+        {
+            "label": _("Directed groups"),
+            "url": reverse(route, kwargs=event_kwargs),
+            "active": (
+                url.namespace == "plugins:pretix_sideburn_core"
+                and url.url_name.startswith("directed_groups")
+            ),
+            "icon": "users",
+        }
+    ]
+
+
 @receiver(nav_organizer, dispatch_uid="sideburn_core_nav_organizer_denylist")
 def control_nav_organizer_allow_denylist(sender, request=None, **kwargs):
     if not request.organizer.settings.customer_accounts:

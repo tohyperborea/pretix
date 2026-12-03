@@ -1,0 +1,70 @@
+{% load i18n %}
+{% load bootstrap3 %}
+{# Shared add-assignee modals; opened by directed_groups_list.js #}
+
+<div class="modal fade" id="dgm-slot-add-email-modal" tabindex="-1" role="dialog"
+     aria-labelledby="dgm-slot-add-email-title">
+    <div class="modal-dialog" role="document">
+        <form method="post" id="dgm-slot-add-email-form" action="">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h4 class="modal-title" id="dgm-slot-add-email-title">
+                        {% trans "Add by email" %}
+                        <small class="text-muted dgm-slot-add-group-name"></small>
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    {% bootstrap_field slot_submit_form.name %}
+                    {% bootstrap_field slot_submit_form.email %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{% trans "Cancel" %}</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-plus" aria-hidden="true"></i>
+                        {% trans "Add" %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="dgm-slot-add-account-modal" tabindex="-1" role="dialog"
+     aria-labelledby="dgm-slot-add-account-title"
+     data-placeholder="{% trans "Search for a customer…" %}">
+    <div class="modal-dialog" role="document">
+        <form method="post" id="dgm-slot-add-account-form" action="">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h4 class="modal-title" id="dgm-slot-add-account-title">
+                        {% trans "Add by account" %}
+                        <small class="text-muted dgm-slot-add-group-name"></small>
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <p class="help-block">
+                        {% trans "The customer’s account name and email will be used for the assignment." %}
+                    </p>
+                    {% bootstrap_field slot_submit_customer_form.customer %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{% trans "Cancel" %}</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-plus" aria-hidden="true"></i>
+                        {% trans "Add" %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

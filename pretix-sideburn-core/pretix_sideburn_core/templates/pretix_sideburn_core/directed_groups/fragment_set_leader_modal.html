@@ -1,0 +1,43 @@
+{% load i18n %}
+{% load bootstrap3 %}
+{# List-page quick-add leader; opened by directed_groups_list.js #}
+<div class="modal fade" id="dgm-set-leader-modal" tabindex="-1" role="dialog"
+     aria-labelledby="dgm-set-leader-modal-title"
+     data-info-open="{% trans "Pick a customer account as leader. If you also submit a slot and they do not already have one, a new assignment is created when the group still has capacity." %}"
+     data-info-full="{% trans "This group has no empty slots. You can only choose a leader from people who already have a slot. No new slot will be created." %}"
+     data-info-full-empty="{% trans "This group is full and none of the assignees have a customer account yet. Free a slot, or wait until an assignee registers, before assigning a leader." %}"
+     data-placeholder-open="{% trans "Search for a customer…" %}"
+     data-placeholder-full="{% trans "Choose an existing assignee…" %}">
+    <div class="modal-dialog" role="document">
+        <form method="post" id="dgm-set-leader-form" action="">
+            {% csrf_token %}
+            {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{% trans "Close" %}">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h4 class="modal-title" id="dgm-set-leader-modal-title">
+                        {% trans "Add leader" %}
+                        <small class="text-muted dgm-set-leader-group-name"></small>
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info dgm-set-leader-info" role="status"></div>
+                    {% bootstrap_field set_leader_form.leader %}
+                    <div class="dgm-set-leader-reserve">
+                        {% bootstrap_field set_leader_form.reserve_leader_slot %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">{% trans "Cancel" %}</button>
+                    <button type="submit" class="btn btn-success dgm-set-leader-submit">
+                        <i class="fa fa-plus" aria-hidden="true"></i>
+                        {% trans "Add leader" %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{{ set_leader_meta|json_script:"dgm-set-leader-meta" }}

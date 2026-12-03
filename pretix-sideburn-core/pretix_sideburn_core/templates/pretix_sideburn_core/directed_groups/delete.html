@@ -1,0 +1,23 @@
+{% extends "pretixcontrol/event/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Delete directed group" %}{% endblock %}
+{% block content %}
+    <h1>{% trans "Delete directed group" %}</h1>
+    <form action="" method="post" class="form-horizontal">
+        {% csrf_token %}
+        <p>
+            {% blocktrans trimmed with name=group.name %}
+                Are you sure you want to delete the directed group "{{ name }}"? All slots in this group will be removed.
+            {% endblocktrans %}
+        </p>
+        <div class="form-group submit-group">
+            <a href="{% url "plugins:pretix_sideburn_core:directed_groups" organizer=request.event.organizer.slug event=request.event.slug %}"
+               class="btn btn-default btn-cancel">
+                {% trans "Cancel" %}
+            </a>
+            <button type="submit" class="btn btn-danger btn-save">
+                {% trans "Delete" %}
+            </button>
+        </div>
+    </form>
+{% endblock %}
