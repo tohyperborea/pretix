@@ -14,11 +14,28 @@ from .directed_groups_admin import (
     DirectedGroupSetLeaderView, DirectedGroupSlotActionView,
     DirectedGroupUpdateView, dgm_customer_select2,
 )
+from .directed_groups_leader import (
+    DirectedGroupLeaderListView, DirectedGroupLeaderSlotActionView,
+)
 from .membership_discounts import (
     MembershipDiscountCreateView, MembershipDiscountDeleteView,
     MembershipDiscountListView, MembershipDiscountUpdateView,
 )
 from .views import DeleteSelectedEntriesView
+
+event_patterns = [
+    re_path(
+        r"^directed-groups/$",
+        DirectedGroupLeaderListView.as_view(),
+        name="directed_groups.leader",
+    ),
+    re_path(
+        r"^directed-groups/(?P<group_pk>\d+)/slots/(?P<slot_pk>\d+)/"
+        r"(?P<action>retry|resend|clear)/$",
+        DirectedGroupLeaderSlotActionView.as_view(),
+        name="directed_groups.leader.slot",
+    ),
+]
 
 urlpatterns = [
     re_path(

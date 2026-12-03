@@ -156,6 +156,25 @@ def burning_man_disclaimer(sender, request, **kwargs):
     return get_template("pretix_sideburn_core/fragment/burning_man_disclaimer.html").render({})
 
 
+@receiver(front_page_bottom, dispatch_uid="sideburn_core_directed_groups_leader_cta")
+def directed_groups_leader_cta(sender, request, **kwargs):
+    customer = getattr(request, "customer", None)
+    if customer is None:
+        return ""
+    if not DirectedGroup.objects.filter(event=sender, leader=customer).exists():
+        return ""
+    return get_template(
+        "pretix_sideburn_core/fragment/directed_groups_leader_cta.html"
+    ).render(
+        {
+            "leader_url": eventreverse(
+                sender, "plugins:pretix_sideburn_core:directed_groups.leader"
+            ),
+        },
+        request=request,
+    )
+
+
 @receiver(waitinglist_entry_validate, dispatch_uid="sideburn_core_validate_duplicate_voucher")
 def validate_waitinglist_duplicate_voucher(sender, entry, **kwargs):
     validate_no_active_voucher_duplicate(entry)
