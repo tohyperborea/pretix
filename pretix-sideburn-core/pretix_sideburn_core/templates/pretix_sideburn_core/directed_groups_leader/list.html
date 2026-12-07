@@ -114,7 +114,9 @@
                                             {% trans "Submit" %}
                                         </button>
                                         <span class="text-muted">
-                                            {% blocktrans trimmed with remaining=section.slots_remaining %}
+                                            {% blocktrans trimmed count remaining=section.slots_remaining %}
+                                                {{ remaining }} slot remaining
+                                            {% plural %}
                                                 {{ remaining }} slots remaining
                                             {% endblocktrans %}
                                         </span>
