@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from django_scopes.forms import SafeModelChoiceField
@@ -130,6 +130,20 @@ def _groups_list_url(request):
         "plugins:pretix_sideburn_core:directed_groups",
         kwargs=_event_kwargs(request),
     )
+
+
+def _approvals_url(request):
+    return reverse(
+        "plugins:pretix_sideburn_core:directed_groups.approvals",
+        kwargs=_event_kwargs(request),
+    )
+
+
+def _pending_approval_count(event):
+    return DirectedGroupSlot.objects.filter(
+        group__event=event,
+        decision=DirectedGroupSlot.DECISION_PENDING,
+    ).count()
 
 
 def _leader_select2_widget(event):
@@ -490,11 +504,116 @@ class DirectedGroupListView(DgmAdminMixin, ListView):
         ]
         ctx["uncategorized_groups"] = uncategorized
         ctx["can_write"] = _can_write_dgm(self.request)
+        ctx["active_tab"] = "groups"
+        ctx["pending_approval_count"] = _pending_approval_count(self.request.event)
         if ctx["can_write"]:
             ctx["set_leader_form"] = SetLeaderForm(event=self.request.event)
             ctx["next_url"] = _groups_list_url(self.request)
             ctx["set_leader_meta"] = set_leader_meta
         return ctx
+
+
+class DirectedGroupApprovalsView(DgmAdminMixin, ListView):
+    """Flat queue of slots awaiting admin approval (SID-245)."""
+
+    model = DirectedGroupSlot
+    template_name = "pretix_sideburn_core/directed_groups/approvals.html"
+    permission = "organizer.sideburn_denylist:read"
+    context_object_name = "slots"
+    paginate_by = None
+
+    def get_queryset(self):
+        return (
+            DirectedGroupSlot.objects.filter(
+                group__event=self.request.event,
+                decision=DirectedGroupSlot.DECISION_PENDING,
+            )
+            .select_related(
+                "group",
+                "group__category",
+                "group__item",
+                "group__variation",
+                "customer",
+            )
+            .order_by("group__name", "email", "pk")
+        )
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["can_write"] = _can_write_dgm(self.request)
+        ctx["active_tab"] = "approvals"
+        ctx["pending_approval_count"] = len(ctx["slots"])
+        ctx["next_url"] = _approvals_url(self.request)
+        return ctx
+
+
+class DirectedGroupBulkDecisionView(DgmAdminMixin, View):
+    """Bulk approve/reject pending slots from the approvals queue."""
+
+    permission = "organizer.sideburn_denylist:write"
+
+    def post(self, request, *args, **kwargs):
+        action = request.POST.get("action")
+        redirect_to = _safe_next_url(request, _approvals_url(request))
+        if action not in ("approve", "reject"):
+            messages.error(request, _("Unknown action."))
+            return redirect(redirect_to)
+
+        raw_ids = request.POST.getlist("slot_ids")
+        slot_ids = []
+        for raw in raw_ids:
+            try:
+                slot_ids.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+
+        slots = list(
+            DirectedGroupSlot.objects.filter(
+                group__event=request.event,
+                decision=DirectedGroupSlot.DECISION_PENDING,
+                pk__in=slot_ids,
+            ).select_related("group", "customer")
+        )
+
+        ok = 0
+        failed = 0
+        for slot in slots:
+            try:
+                if action == "approve":
+                    approve_slot(slot, user=request.user)
+                else:
+                    reject_slot(slot, user=request.user)
+                ok += 1
+            except DirectedGroupServiceError as exc:
+                failed += 1
+                messages.error(request, str(exc))
+
+        if action == "approve":
+            if ok:
+                messages.success(
+                    request,
+                    ngettext(
+                        "Approved {count} assignment.",
+                        "Approved {count} assignments.",
+                        ok,
+                    ).format(count=ok),
+                )
+        elif ok:
+            messages.success(
+                request,
+                ngettext(
+                    "Rejected {count} assignment.",
+                    "Rejected {count} assignments.",
+                    ok,
+                ).format(count=ok),
+            )
+
+        if failed and not ok:
+            messages.error(
+                request,
+                _("No assignments could be updated."),
+            )
+        return redirect(redirect_to)
 
 
 class DirectedGroupCreateView(DgmAdminMixin, CreateView):

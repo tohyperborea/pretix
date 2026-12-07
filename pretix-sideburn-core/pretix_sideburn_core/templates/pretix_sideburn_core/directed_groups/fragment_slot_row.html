@@ -26,44 +26,54 @@
     </td>
     <td class="text-right flip">
         {% if can_write %}
-            <div class="btn-group dgm-slot-display">
-                {% if row.can_approve %}
-                    <button type="button" class="btn btn-success btn-sm"
-                            data-dgm-decision="approve"
-                            data-dgm-form="dgm-slot-approve-{{ row.slot.pk }}"
-                            data-dgm-name="{{ row.slot.name }}">
-                        <i class="fa fa-check" aria-hidden="true"></i>
-                        {% trans "Approve" %}
-                    </button>
+            <div class="dgm-slot-display">
+                {% if row.can_approve or row.can_reject %}
+                    <span class="dgm-decision-actions">
+                        {% if row.can_approve %}
+                            <button type="button" class="btn btn-success btn-sm"
+                                    data-dgm-decision="approve"
+                                    data-dgm-form="dgm-slot-approve-{{ row.slot.pk }}"
+                                    data-dgm-account="{% firstof row.slot.customer.name row.slot.email %}"
+                                    data-dgm-group="{{ group.name }}">
+                                <i class="fa fa-check" aria-hidden="true"></i>
+                                {% trans "Approve" %}
+                            </button>
+                        {% endif %}
+                        {% if row.can_reject %}
+                            <button type="button" class="btn btn-danger btn-sm"
+                                    data-dgm-decision="reject"
+                                    data-dgm-form="dgm-slot-reject-{{ row.slot.pk }}"
+                                    data-dgm-account="{% firstof row.slot.customer.name row.slot.email %}"
+                                    data-dgm-group="{{ group.name }}">
+                                <i class="fa fa-times" aria-hidden="true"></i>
+                                {% trans "Reject" %}
+                            </button>
+                        {% endif %}
+                    </span>
                 {% endif %}
-                {% if row.can_reject %}
-                    <button type="button" class="btn btn-danger btn-sm"
-                            data-dgm-decision="reject"
-                            data-dgm-form="dgm-slot-reject-{{ row.slot.pk }}"
-                            data-dgm-name="{{ row.slot.name }}">
-                        <i class="fa fa-times" aria-hidden="true"></i>
-                        {% trans "Reject" %}
-                    </button>
-                {% endif %}
-                {% if row.can_retry %}
-                    <button type="submit" class="btn btn-default btn-sm" form="dgm-slot-retry-{{ row.slot.pk }}">
-                        {% trans "Retry" %}
-                    </button>
-                {% endif %}
-                {% if row.can_edit %}
-                    <button type="button" class="btn btn-default btn-sm" data-dgm-slot-edit-toggle>
-                        {% trans "Edit" %}
-                    </button>
-                {% endif %}
-                {% if row.can_resend %}
-                    <button type="submit" class="btn btn-default btn-sm" form="dgm-slot-resend-{{ row.slot.pk }}">
-                        {% trans "Resend" %}
-                    </button>
-                {% endif %}
-                {% if row.can_clear %}
-                    <button type="submit" class="btn btn-danger btn-sm" form="dgm-slot-clear-{{ row.slot.pk }}">
-                        {% trans "Clear" %}
-                    </button>
+                {% if row.can_retry or row.can_edit or row.can_resend or row.can_clear %}
+                    <div class="btn-group">
+                        {% if row.can_retry %}
+                            <button type="submit" class="btn btn-default btn-sm" form="dgm-slot-retry-{{ row.slot.pk }}">
+                                {% trans "Retry" %}
+                            </button>
+                        {% endif %}
+                        {% if row.can_edit %}
+                            <button type="button" class="btn btn-default btn-sm" data-dgm-slot-edit-toggle>
+                                {% trans "Edit" %}
+                            </button>
+                        {% endif %}
+                        {% if row.can_resend %}
+                            <button type="submit" class="btn btn-default btn-sm" form="dgm-slot-resend-{{ row.slot.pk }}">
+                                {% trans "Resend" %}
+                            </button>
+                        {% endif %}
+                        {% if row.can_clear %}
+                            <button type="submit" class="btn btn-danger btn-sm" form="dgm-slot-clear-{{ row.slot.pk }}">
+                                {% trans "Clear" %}
+                            </button>
+                        {% endif %}
+                    </div>
                 {% endif %}
             </div>
             {% if row.can_edit %}

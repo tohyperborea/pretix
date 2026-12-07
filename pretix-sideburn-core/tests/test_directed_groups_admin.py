@@ -828,3 +828,257 @@ def test_list_add_leader_full_group_requires_existing_slot(mock_status, client, 
         assert group.leader_id == env["assignee"].pk
         assert DirectedGroupSlot.objects.filter(group=group).count() == 1
 
+
+@pytest.mark.django_db
+def test_approvals_empty_state(client, env):
+    client.login(email="admin@example.org", password="admin")
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    resp = client.get(approvals_url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "There are no assignments pending approval." in content
+    assert "Approvals" in content
+    assert _url("directed_groups", env["event"]) in content
+
+
+@pytest.mark.django_db
+def test_approvals_lists_pending_only(client, env):
+    client.login(email="admin@example.org", password="admin")
+    with scopes_disabled():
+        env["assignee"].name_parts = {"_scheme": "full", "full_name": "Assignee Person"}
+        env["assignee"].save()
+        pending = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Submitted Alex",
+            email=env["assignee"].email,
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Rejected Pat",
+            email="rejected@example.org",
+            decision=DirectedGroupSlot.DECISION_REJECTED,
+        )
+        other_group = DirectedGroup.objects.create(
+            event=env["event"],
+            item=env["item"],
+            name="Other Camp",
+            slot_count=2,
+        )
+        DirectedGroupSlot.objects.create(
+            group=other_group,
+            name="No Account",
+            email="nobody@example.org",
+            decision=DirectedGroupSlot.DECISION_NO_ACCOUNT,
+        )
+
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    detail_url = _url("directed_groups.detail", env["event"], pk=env["group"].pk)
+    resp = client.get(approvals_url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "Submitted Alex" in content
+    assert "Assignee Person" in content
+    assert env["assignee"].email in content
+    assert "Camp Foo" in content
+    assert "Theme camps" in content
+    assert "GA" in content
+    assert detail_url in content
+    assert "Rejected Pat" not in content
+    assert "No Account" not in content
+    assert "Pending approval" not in content  # no status column
+    assert str(pending.pk) in content
+    assert "Approve selected" in content
+    assert 'id="dgm-decision-modal"' in content
+
+    list_resp = client.get(_url("directed_groups", env["event"]))
+    list_content = list_resp.content.decode()
+    assert approvals_url in list_content
+    assert ">1<" in list_content or "badge\">1" in list_content
+
+
+@pytest.mark.django_db
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="allow",
+)
+def test_approvals_single_approve_redirects(mock_status, client, env):
+    client.login(email="admin@example.org", password="admin")
+    with scopes_disabled():
+        slot = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Alex",
+            email=env["assignee"].email,
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    approve_url = _url(
+        "directed_groups.slot_action",
+        env["event"],
+        pk=env["group"].pk,
+        slot_pk=slot.pk,
+        action="approve",
+    )
+    resp = client.post(approve_url, {"next": approvals_url})
+    assert resp.status_code == 302
+    assert resp.url == approvals_url
+    with scopes_disabled():
+        slot.refresh_from_db()
+        assert slot.decision == ""
+        assert slot.voucher_id is not None
+
+
+@pytest.mark.django_db
+def test_approvals_single_reject_redirects(client, env):
+    client.login(email="admin@example.org", password="admin")
+    with scopes_disabled():
+        slot = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Alex",
+            email=env["assignee"].email,
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    reject_url = _url(
+        "directed_groups.slot_action",
+        env["event"],
+        pk=env["group"].pk,
+        slot_pk=slot.pk,
+        action="reject",
+    )
+    resp = client.post(reject_url, {"next": approvals_url})
+    assert resp.status_code == 302
+    assert resp.url == approvals_url
+    with scopes_disabled():
+        slot.refresh_from_db()
+        assert slot.decision == DirectedGroupSlot.DECISION_REJECTED
+
+
+@pytest.mark.django_db
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="allow",
+)
+def test_approvals_bulk_approve_and_reject(mock_status, client, env):
+    client.login(email="admin@example.org", password="admin")
+    with scopes_disabled():
+        other_event = Event.objects.create(
+            organizer=env["organizer"],
+            name="Other",
+            slug="other",
+            date_from=now(),
+            live=True,
+            plugins="pretix_sideburn_core",
+        )
+        other_item = Item.objects.create(
+            event=other_event, name="Other GA", default_price=10, admission=True
+        )
+        other_group = DirectedGroup.objects.create(
+            event=other_event,
+            item=other_item,
+            name="Foreign Camp",
+            slot_count=2,
+        )
+        foreign_slot = DirectedGroupSlot.objects.create(
+            group=other_group,
+            name="Foreign",
+            email="foreign@example.org",
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        approve_me = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Approve Me",
+            email=env["assignee"].email,
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        reject_me = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Reject Me",
+            email="rejectme@example.org",
+            customer=env["leader"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        already_rejected = DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Already Rejected",
+            email="already@example.org",
+            decision=DirectedGroupSlot.DECISION_REJECTED,
+        )
+
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    bulk_url = _url("directed_groups.approvals.bulk", env["event"])
+
+    resp = client.post(
+        bulk_url,
+        {
+            "action": "approve",
+            "slot_ids": [approve_me.pk, foreign_slot.pk, already_rejected.pk],
+            "next": approvals_url,
+        },
+    )
+    assert resp.status_code == 302
+    assert resp.url == approvals_url
+    with scopes_disabled():
+        approve_me.refresh_from_db()
+        foreign_slot.refresh_from_db()
+        already_rejected.refresh_from_db()
+        assert approve_me.decision == ""
+        assert approve_me.voucher_id is not None
+        assert foreign_slot.decision == DirectedGroupSlot.DECISION_PENDING
+        assert already_rejected.decision == DirectedGroupSlot.DECISION_REJECTED
+
+    resp = client.post(
+        bulk_url,
+        {
+            "action": "reject",
+            "slot_ids": [reject_me.pk, "not-an-id"],
+            "next": approvals_url,
+        },
+    )
+    assert resp.status_code == 302
+    with scopes_disabled():
+        reject_me.refresh_from_db()
+        assert reject_me.decision == DirectedGroupSlot.DECISION_REJECTED
+
+
+@pytest.mark.django_db
+def test_approvals_permissions(client, env):
+    with scopes_disabled():
+        DirectedGroupSlot.objects.create(
+            group=env["group"],
+            name="Alex",
+            email=env["assignee"].email,
+            customer=env["assignee"],
+            decision=DirectedGroupSlot.DECISION_PENDING,
+        )
+        reader = User.objects.create_user("approvals-reader@example.org", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Approvals read",
+            all_events=True,
+            all_event_permissions=True,
+            all_organizer_permissions=False,
+            limit_organizer_permissions={
+                "organizer.customers:read": True,
+                "organizer.sideburn_denylist:read": True,
+            },
+        ).members.add(reader)
+
+    approvals_url = _url("directed_groups.approvals", env["event"])
+    bulk_url = _url("directed_groups.approvals.bulk", env["event"])
+
+    client.login(email="approvals-reader@example.org", password="dummy")
+    resp = client.get(approvals_url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "Alex" in content
+    assert "Approve selected" not in content
+    assert "data-dgm-decision" not in content
+
+    resp = client.post(bulk_url, {"action": "reject", "slot_ids": [1]})
+    assert resp.status_code == 403
