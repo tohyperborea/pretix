@@ -1535,16 +1535,25 @@ class CartManager:
 
         return err
 
-    def recompute_final_prices_and_taxes(self):
-        positions = sorted(list(self.positions), key=lambda cp: (-(cp.addon_to_id or 0), cp.pk))
+    def recompute_final_prices_and_taxes(self, *, positions=None):
+        positions = sorted(self.positions if positions is None else positions, key=lambda cp: (-(cp.addon_to_id or 0), cp.pk))
         diff = Decimal('0.00')
+        if not positions:
+            return diff
+        checkout_session = CheckoutSession.objects.filter(
+            event=self.event, cart_id=self.cart_id, session_data__hosted_shop=True,
+        ).select_related('customer').first()
+        pricing_customer = checkout_session.customer if checkout_session else None
         for cp in positions:
             if cp.listed_price is None:
                 # migration from old system? also used in unit tests
                 cp.update_listed_price_and_voucher()
                 cp.migrate_free_price_if_necessary()
 
-            cp.update_line_price(self.invoice_address, [b for b in positions if b.addon_to_id == cp.pk and b.is_bundled])
+            cp.update_line_price(
+                self.invoice_address, [b for b in positions if b.addon_to_id == cp.pk and b.is_bundled],
+                pricing_customer=pricing_customer,
+            )
 
         discount_results = apply_discounts(
             self.event,

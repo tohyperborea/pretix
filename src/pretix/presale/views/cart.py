@@ -60,6 +60,7 @@ from django_scopes import scopes_disabled
 from pretix.base.models import (
     CartPosition, GiftCard, InvoiceAddress, QuestionAnswer, SubEvent, Voucher,
 )
+from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import (
     CartError, add_items_to_cart, apply_voucher, clear_cart, error_messages,
     extend_cart_reservation, remove_cart_position,
@@ -74,7 +75,8 @@ from pretix.presale.productlist import (
 )
 from pretix.presale.views import (
     CartMixin, EventViewMixin, allow_cors_if_namespaced,
-    allow_frame_if_namespaced, get_cart, iframe_entry_view_wrapper,
+    allow_frame_if_namespaced, get_cart, hosted_shop_pricing_customer,
+    iframe_entry_view_wrapper,
 )
 from pretix.presale.views.robots import NoSearchIndexViewMixin
 
@@ -377,11 +379,11 @@ def get_or_create_cart_id(request, create=True):
         if current_id != orig_current_id:
             request.session[session_keyname] = current_id
 
-        cart_invalidated = (
-            request.session['carts'][current_id].get('customer_cart_tied_to_login', False) and
-            request.session['carts'][current_id].get('customer') and
-            (not request.customer or request.session['carts'][current_id].get('customer') != request.customer.pk)
-        )
+        cart_data = request.session['carts'][current_id]
+        owner = cart_data.get('pricing_customer')
+        if not owner and cart_data.get('customer_cart_tied_to_login'):
+            owner = cart_data.get('customer')
+        cart_invalidated = owner and owner != getattr(request.customer, 'pk', None)
 
         if cart_invalidated:
             # This cart was created with a login but the person is now logged out.
@@ -418,6 +420,26 @@ def get_or_create_cart_id(request, create=True):
 
     request.session[session_keyname] = new_id
     return new_id
+
+
+def bind_cart_pricing_customer(request, cart_id):
+    """Bind the authenticated customer and report whether to run hosted-shop pricing."""
+    customer = hosted_shop_pricing_customer(request)
+    if not customer:
+        return False
+    cart_data = request.session['carts'][cart_id]
+    if cart_data.get('pricing_customer') == customer.pk:
+        return True
+    session, _ = CheckoutSession.objects.get_or_create(
+        event=request.event, cart_id=cart_id,
+        defaults={'sales_channel': request.sales_channel, 'testmode': request.event.testmode},
+    )
+    session.customer = customer
+    session.session_data['hosted_shop'] = True
+    session.save(update_fields=['customer', 'session_data'])
+    cart_data['pricing_customer'] = customer.pk
+    request.session.modified = True
+    return True
 
 
 def cart_session(request, create=True):
@@ -646,6 +668,7 @@ class CartAdd(EventViewMixin, CartActionMixin, AsyncAction, View):
 
         items = _items_from_post_data(self.request)
         if items:
+            bind_cart_pricing_customer(request, cart_id)
             return self.do(self.request.event.id, items, cart_id, translation.get_language(),
                            self.invoice_address.pk, widget_data, self.request.sales_channel.identifier,
                            time_machine_now(default=None))

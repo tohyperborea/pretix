@@ -55,8 +55,9 @@ from pretix.base.models import (
     QuestionAnswer, QuestionOption, TaxRule,
 )
 from pretix.base.models.orders import CheckoutSession
-from pretix.base.services.cart import get_fees
+from pretix.base.services.cart import CartManager, get_fees
 from pretix.base.services.pricing import apply_rounding
+from pretix.base.signals import customer_product_price
 from pretix.base.templatetags.money import money_filter
 from pretix.helpers.cookies import set_cookie_without_samesite
 from pretix.multidomain.urlreverse import eventreverse
@@ -399,8 +400,18 @@ def cart_exists(request):
     return bool(request._cart_cache)
 
 
+def hosted_shop_pricing_customer(request):
+    customer = getattr(request, 'customer', None)
+    namespaced = request.resolver_match and request.resolver_match.kwargs.get('cart_namespace')
+    if customer and not namespaced and request.GET.get('iframe') != '1' and customer_product_price.has_active_receivers(request.event):
+        return customer
+    return None
+
+
 def get_cart(request):
-    from pretix.presale.views.cart import get_or_create_cart_id
+    from pretix.presale.views.cart import (
+        bind_cart_pricing_customer, get_or_create_cart_id,
+    )
 
     if not hasattr(request, '_cart_cache'):
         cart_id = get_or_create_cart_id(request, create=False)
@@ -448,6 +459,11 @@ def get_cart(request):
                 cp.event = request.event
                 if cp.addon_to_id:
                     cp.addon_to = by_id[cp.addon_to_id]
+            if by_id and bind_cart_pricing_customer(request, cart_id):
+                CartManager(
+                    event=request.event, cart_id=cart_id, sales_channel=request.sales_channel,
+                    invoice_address=cached_invoice_address(request),
+                ).recompute_final_prices_and_taxes(positions=by_id.values())
     return request._cart_cache
 
 
