@@ -1,0 +1,141 @@
+{% extends "pretixcontrol/event/base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% trans "Approvals" %} · {% trans "Directed groups" %}{% endblock %}
+{% block custom_header %}
+    <link rel="stylesheet" type="text/css" href="{% static "pretix_sideburn_core/css/directed_groups_list.css" %}">
+{% endblock %}
+{% block content %}
+    <h1>{% trans "Directed groups" %}</h1>
+    {% include "pretix_sideburn_core/fragment/directed_groups_tabs.html" %}
+
+    {% if not slots %}
+        <div class="empty-collection">
+            <p>{% trans "There are no assignments pending approval." %}</p>
+        </div>
+    {% else %}
+        {% if can_write %}
+            <p class="dgm-bulk-toolbar dgm-decision-actions">
+                <button type="button" class="btn btn-success" disabled
+                        data-dgm-bulk-decision="approve"
+                        data-dgm-form="dgm-bulk-decision">
+                    <i class="fa fa-check" aria-hidden="true"></i>
+                    {% trans "Approve selected" %}
+                </button>
+                <button type="button" class="btn btn-danger" disabled
+                        data-dgm-bulk-decision="reject"
+                        data-dgm-form="dgm-bulk-decision">
+                    <i class="fa fa-times" aria-hidden="true"></i>
+                    {% trans "Reject selected" %}
+                </button>
+            </p>
+            <form method="post" id="dgm-bulk-decision" class="hidden"
+                  action="{% url "plugins:pretix_sideburn_core:directed_groups.approvals.bulk" organizer=request.event.organizer.slug event=request.event.slug %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="" id="dgm-bulk-action">
+                {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+            </form>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-condensed table-hover">
+                <thead>
+                    <tr>
+                        {% if can_write %}
+                            <th class="dgm-check-col">
+                                <input type="checkbox" id="dgm-select-all"
+                                       title="{% trans "Select all" %}"
+                                       aria-label="{% trans "Select all" %}">
+                            </th>
+                        {% endif %}
+                        <th>{% trans "Group name" %}</th>
+                        <th>{% trans "Category" %}</th>
+                        <th>{% trans "Product" %}</th>
+                        <th>{% trans "Email" %}</th>
+                        <th>{% trans "Account name" %}</th>
+                        <th>{% trans "Submitted name" %}</th>
+                        {% if can_write %}
+                            <th></th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for slot in slots %}
+                        <tr class="dgm-slot-row">
+                            {% if can_write %}
+                                <td class="dgm-check-col">
+                                    <input type="checkbox" class="dgm-slot-check"
+                                           form="dgm-bulk-decision"
+                                           name="slot_ids" value="{{ slot.pk }}"
+                                           aria-label="{% blocktrans trimmed with name=slot.name %}Select {{ name }}{% endblocktrans %}">
+                                </td>
+                            {% endif %}
+                            <td>
+                                <a href="{% url "plugins:pretix_sideburn_core:directed_groups.detail" organizer=request.event.organizer.slug event=request.event.slug pk=slot.group.pk %}">
+                                    {{ slot.group.name }}
+                                </a>
+                            </td>
+                            <td>
+                                {% if slot.group.category %}
+                                    {{ slot.group.category.name }}
+                                {% else %}
+                                    –
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ slot.group.item }}
+                                {% if slot.group.variation %} – {{ slot.group.variation }}{% endif %}
+                            </td>
+                            <td>{{ slot.email }}</td>
+                            <td>
+                                {% if slot.customer %}
+                                    {{ slot.customer.name|default:"–" }}
+                                {% else %}
+                                    –
+                                {% endif %}
+                            </td>
+                            <td>{{ slot.name }}</td>
+                            {% if can_write %}
+                                <td class="text-right flip">
+                                    <div class="dgm-decision-actions">
+                                        <button type="button" class="btn btn-success btn-sm"
+                                                data-dgm-decision="approve"
+                                                data-dgm-form="dgm-slot-approve-{{ slot.pk }}"
+                                                data-dgm-account="{% firstof slot.customer.name slot.email %}"
+                                                data-dgm-group="{{ slot.group.name }}">
+                                            <i class="fa fa-check" aria-hidden="true"></i>
+                                            {% trans "Approve" %}
+                                        </button>
+                                        <button type="button" class="btn btn-danger btn-sm"
+                                                data-dgm-decision="reject"
+                                                data-dgm-form="dgm-slot-reject-{{ slot.pk }}"
+                                                data-dgm-account="{% firstof slot.customer.name slot.email %}"
+                                                data-dgm-group="{{ slot.group.name }}">
+                                            <i class="fa fa-times" aria-hidden="true"></i>
+                                            {% trans "Reject" %}
+                                        </button>
+                                    </div>
+                                    <form method="post" id="dgm-slot-approve-{{ slot.pk }}" class="hidden"
+                                          action="{% url "plugins:pretix_sideburn_core:directed_groups.slot_action" organizer=request.event.organizer.slug event=request.event.slug pk=slot.group.pk slot_pk=slot.pk action="approve" %}">
+                                        {% csrf_token %}
+                                        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                    </form>
+                                    <form method="post" id="dgm-slot-reject-{{ slot.pk }}" class="hidden"
+                                          action="{% url "plugins:pretix_sideburn_core:directed_groups.slot_action" organizer=request.event.organizer.slug event=request.event.slug pk=slot.group.pk slot_pk=slot.pk action="reject" %}">
+                                        {% csrf_token %}
+                                        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+                                    </form>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    {% if can_write %}
+        {% include "pretix_sideburn_core/directed_groups/fragment_decision_modal.html" %}
+    {% endif %}
+    <script type="text/javascript" src="{% static "pretix_sideburn_core/js/directed_groups_list.js" %}"></script>
+{% endblock %}

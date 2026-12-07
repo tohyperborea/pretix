@@ -8,6 +8,7 @@
 {% endblock %}
 {% block content %}
     <h1>{% trans "Directed groups" %}</h1>
+    {% include "pretix_sideburn_core/fragment/directed_groups_tabs.html" %}
 
     {% url "plugins:pretix_sideburn_core:directed_groups.add" organizer=request.event.organizer.slug event=request.event.slug as add_url %}
     {% if can_write %}

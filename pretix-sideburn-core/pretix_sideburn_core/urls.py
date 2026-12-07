@@ -9,6 +9,7 @@ from .denylist import (
 )
 from .directed_groups_admin import (
     CategoryAddView, CategoryDeleteView, CategoryRenameView,
+    DirectedGroupApprovalsView, DirectedGroupBulkDecisionView,
     DirectedGroupCategoryDetailView, DirectedGroupCreateView,
     DirectedGroupDeleteView, DirectedGroupDetailView, DirectedGroupListView,
     DirectedGroupSetLeaderView, DirectedGroupSlotActionView,
@@ -67,6 +68,16 @@ urlpatterns = [
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/$",
         DirectedGroupListView.as_view(),
         name="directed_groups",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/approvals/$",
+        DirectedGroupApprovalsView.as_view(),
+        name="directed_groups.approvals",
+    ),
+    re_path(
+        r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/approvals/bulk/$",
+        DirectedGroupBulkDecisionView.as_view(),
+        name="directed_groups.approvals.bulk",
     ),
     re_path(
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/sideburn-core/directed-groups/categories/add/$",
