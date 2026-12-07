@@ -202,6 +202,10 @@ class EventIndex(EventViewMixin, EventListMixin, CartMixin, TemplateView):
                 filter_categories=self.request.GET.getlist('category'),
                 require_seat=None,
                 channel=self.request.sales_channel,
+                pricing_customer=(
+                    getattr(self.request, 'customer', None)
+                    if not self.kwargs.get('cart_namespace') and self.request.GET.get('iframe') != '1' else None
+                ),
                 memberships=(
                     self.request.customer.usable_memberships(
                         for_event=self.subevent or self.request.event,

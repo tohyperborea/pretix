@@ -147,6 +147,9 @@ class PluginSignal(Generic[T], django.dispatch.Signal):
     def _is_receiver_active(self, sender, receiver):
         return is_receiver_active(sender, receiver)
 
+    def has_active_receivers(self, sender: T) -> bool:
+        return any(self._is_receiver_active(sender, receiver) for receiver in self._live_receivers(sender)[0])
+
     def send(self, sender: T, **named) -> List[Tuple[Callable, Any]]:
         """
         Send signal from sender to all connected receivers that belong to
@@ -673,6 +676,15 @@ to the invoice, but we recommend to mostly use it to add content to ``Invoice.pl
 You are responsible for saving any changes to the database.
 
 As with all event-plugin signals, the ``sender`` keyword argument will contain the event.
+"""
+
+customer_product_price = EventPluginSignal()
+"""
+Return a replacement listed price, or None, for a product in the hosted shop.
+
+Arguments: ``item``, ``variation``, ``subevent``, ``customer``, ``listed_price``
+The sender is the event. The lowest price offered by participating plugins
+is used. Replacement prices are shown without a public comparison price.
 """
 
 validate_order = EventPluginSignal()

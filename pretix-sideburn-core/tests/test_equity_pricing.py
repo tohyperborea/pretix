@@ -1,0 +1,183 @@
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.utils.timezone import now
+from django_scopes import scopes_disabled
+
+from pretix.base.models import Organizer
+from pretix.base.models.items import SubEventItem
+from pretix.base.services.orders import OrderError, _perform_order
+
+
+@pytest.fixture
+def shop(db, client):
+    with scopes_disabled():
+        organizer = Organizer.objects.create(
+            name='SideBurn', slug='sideburn', plugins='pretix.plugins.banktransfer',
+        )
+        organizer.settings.customer_accounts = True
+        organizer.settings.customer_accounts_native = True
+        event = organizer.events.create(
+            name='Burn', slug='burn', date_from=now() + timedelta(days=1), live=True,
+            plugins='pretix_sideburn_core,pretix.plugins.banktransfer',
+        )
+        event.settings.set('payment_banktransfer__enabled', True)
+        event.settings.set('attendee_names_asked', False)
+        event.settings.set('invoice_address_asked', False)
+        item = event.items.create(name='Regular Ticket', default_price=100, original_price=125, admission=True)
+        quota = event.quotas.create(name='Tickets', size=10)
+        quota.items.add(item)
+        membership_type = organizer.membership_types.create(name='Member')
+        rule = event.membership_discount_rules.create(
+            label='Equity', membership_type=membership_type, discount_percent=25,
+        )
+        rule.products.add(item)
+        customer = organizer.customers.create(email='member@example.org', is_verified=True, is_active=True)
+        customer.set_password('password')
+        customer.save()
+
+    assert client.post('/sideburn/account/login', {
+        'email': customer.email, 'password': 'password',
+    }).status_code == 302
+    return event, item, quota, customer, membership_type
+
+
+def add_membership(shop):
+    event, _, _, customer, membership_type = shop
+    return customer.memberships.create(
+        membership_type=membership_type,
+        date_start=event.date_from - timedelta(days=1),
+        date_end=event.date_from + timedelta(days=1),
+    )
+
+
+@pytest.mark.parametrize('with_variation', [False, True])
+def test_member_sees_and_pays_equity_price(client, shop, with_variation):
+    event, item, quota, customer, membership_type = shop
+    with scopes_disabled():
+        add_membership(shop)
+        lower_rule = event.membership_discount_rules.create(
+            label='Smaller discount', membership_type=membership_type, discount_percent=10,
+        )
+        lower_rule.products.add(item)
+        if with_variation:
+            variation = item.variations.create(value='Standard', default_price=120, original_price=150)
+            quota.variations.add(variation)
+            form_field = f'variation_{item.pk}_{variation.pk}'
+            expected = Decimal('90.00')
+        else:
+            form_field = f'item_{item.pk}'
+            expected = Decimal('75.00')
+
+    response = client.get('/sideburn/burn/')
+    assert response.status_code == 200
+    product = response.context['items_by_category'][0][1][0]
+    displayed = product.available_variations[0] if with_variation else product
+    assert displayed.display_price.gross == expected
+    assert product.original_price is None
+    assert displayed.original_price is None
+
+    assert client.post('/sideburn/burn/cart/add', {form_field: '1'}).status_code == 302
+    with scopes_disabled():
+        position = event.cartposition_set.get()
+        assert position.price == expected
+        _perform_order(
+            event, [{'provider': 'banktransfer', 'info_data': {}}], [position.pk],
+            customer=customer.pk, email=customer.email, locale='en', address=None,
+            shown_total=expected, cart_id=position.cart_id,
+        )
+        order = event.orders.get()
+        assert order.total == expected
+        assert order.positions.get().price == expected
+        assert order.payments.get().amount == expected
+
+
+def test_ineligible_customer_pays_regular_price(client, shop):
+    event, item, _, _, _ = shop
+    assert client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'}).status_code == 302
+    with scopes_disabled():
+        assert event.cartposition_set.get().price == Decimal('100.00')
+
+
+def test_cart_reprices_when_customer_gets_a_membership(client, shop):
+    event, item, _, _, _ = shop
+    client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'})
+    with scopes_disabled():
+        assert event.cartposition_set.get().price == Decimal('100.00')
+        add_membership(shop)
+
+    response = client.get('/sideburn/burn/')
+    assert response.status_code == 200
+    with scopes_disabled():
+        assert event.cartposition_set.get().price == Decimal('75.00')
+
+
+def test_member_variation_inherits_event_date_price(client, shop):
+    event, item, quota, _, _ = shop
+    with scopes_disabled():
+        add_membership(shop)
+        event.has_subevents = True
+        event.save(update_fields=['has_subevents'])
+        subevent = event.subevents.create(name='Burn date', date_from=event.date_from, active=True)
+        SubEventItem.objects.create(subevent=subevent, item=item, price=140)
+        variation = item.variations.create(value='Standard')
+        quota.subevent = subevent
+        quota.save(update_fields=['subevent'])
+        quota.variations.add(variation)
+
+    response = client.get(f'/sideburn/burn/{subevent.pk}/')
+    assert response.status_code == 200
+    product = response.context['items_by_category'][0][1][0]
+    assert product.available_variations[0].display_price.gross == Decimal('105.00')
+    assert client.post('/sideburn/burn/cart/add', {
+        'subevent': subevent.pk, f'variation_{item.pk}_{variation.pk}': '1',
+    }).status_code == 302
+    with scopes_disabled():
+        assert event.cartposition_set.get().price == Decimal('105.00')
+
+
+def test_hosted_checkout_uses_the_member_total(client, shop):
+    event, item, _, _, _ = shop
+    with scopes_disabled():
+        add_membership(shop)
+    client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'})
+    response = client.post('/sideburn/burn/checkout/customer/', {'customer_mode': 'login'}, follow=True)
+    assert response.status_code == 200
+    assert response.request['PATH_INFO'] == '/sideburn/burn/checkout/questions/'
+    response = client.post('/sideburn/burn/checkout/questions/', {
+        'email': 'member@example.org', 'email_repeat': 'member@example.org',
+    }, follow=True)
+    assert response.status_code == 200
+    assert response.request['PATH_INFO'] == '/sideburn/burn/checkout/payment/'
+    response = client.post('/sideburn/burn/checkout/payment/', {'payment': 'banktransfer'}, follow=True)
+    assert response.status_code == 200
+    assert response.request['PATH_INFO'] == '/sideburn/burn/checkout/confirm/'
+    response = client.post('/sideburn/burn/checkout/confirm/', {}, follow=True)
+    assert response.status_code == 200
+
+    with scopes_disabled():
+        order = event.orders.get()
+        assert order.total == Decimal('75.00')
+        assert order.payments.get().amount == order.total
+
+
+def test_membership_loss_blocks_payment_at_the_confirmed_price(client, shop):
+    event, item, _, customer, _ = shop
+    with scopes_disabled():
+        membership = add_membership(shop)
+    client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'})
+
+    with scopes_disabled():
+        position = event.cartposition_set.get()
+        assert position.price == Decimal('75.00')
+        membership.canceled = True
+        membership.save(update_fields=['canceled'])
+
+        with pytest.raises(OrderError):
+            _perform_order(
+                event, [{'provider': 'banktransfer', 'info_data': {}}], [position.pk],
+                customer=customer.pk, email=customer.email, locale='en', address=None,
+                shown_total=Decimal('75.00'), cart_id=position.cart_id,
+            )
+        assert not event.orders.exists()

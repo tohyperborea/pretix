@@ -165,3 +165,12 @@ msgid ""
 msgstr ""
 "Un billet vous a déjà été attribué ! Contactez ticketing@sideburn.ca s'il "
 "s'agit d'une erreur."
+
+#: pretix_sideburn_core/membership_discounts.py
+msgid ""
+"Equity pricing applies to fixed-price products in the signed-in ticket shop. "
+"Keep these products out of price-reducing vouchers and automatic promotions."
+msgstr ""
+"Les tarifs d’équité s’appliquent aux produits à prix fixe dans la billetterie "
+"après connexion. Excluez ces produits des bons de réduction et des "
+"promotions automatiques."

@@ -8,6 +8,7 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from pretix.control.forms import ItemMultipleChoiceField
 from pretix.control.permissions import EventPermissionRequiredMixin
 
+from .equity_pricing import equity_products
 from .models import DiscountGrantingMembershipRule
 
 
@@ -26,7 +27,11 @@ class MembershipDiscountForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.instance.event = event
         self.fields["membership_type"].queryset = event.organizer.membership_types.all()
-        self.fields["products"].queryset = event.items.all()
+        self.fields["products"].queryset = equity_products(event.items.all())
+        self.fields["products"].help_text = _(
+            "Equity pricing applies to fixed-price products in the signed-in ticket shop. "
+            "Keep these products out of price-reducing vouchers and automatic promotions."
+        )
 
 
 class MembershipDiscountViewMixin(EventPermissionRequiredMixin):
