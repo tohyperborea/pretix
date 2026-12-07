@@ -100,6 +100,21 @@ def test_ineligible_customer_pays_regular_price(client, shop):
         assert event.cartposition_set.get().price == Decimal('100.00')
 
 
+def test_rule_stops_applying_if_product_becomes_pay_what_you_want(client, shop):
+    event, item, _, _, _ = shop
+    with scopes_disabled():
+        add_membership(shop)
+        item.free_price = True
+        item.save(update_fields=['free_price'])
+
+    response = client.get('/sideburn/burn/')
+    product = response.context['items_by_category'][0][1][0]
+    assert product.display_price.gross == Decimal('100.00')
+    assert client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'}).status_code == 302
+    with scopes_disabled():
+        assert event.cartposition_set.get().price == Decimal('100.00')
+
+
 def test_cart_reprices_when_customer_gets_a_membership(client, shop):
     event, item, _, _, _ = shop
     client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'})

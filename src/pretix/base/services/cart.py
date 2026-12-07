@@ -1535,8 +1535,8 @@ class CartManager:
 
         return err
 
-    def recompute_final_prices_and_taxes(self):
-        positions = sorted(list(self.positions), key=lambda cp: (-(cp.addon_to_id or 0), cp.pk))
+    def recompute_final_prices_and_taxes(self, *, positions=None):
+        positions = sorted(self.positions if positions is None else positions, key=lambda cp: (-(cp.addon_to_id or 0), cp.pk))
         diff = Decimal('0.00')
         if not positions:
             return diff

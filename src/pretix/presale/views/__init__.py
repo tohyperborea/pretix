@@ -57,6 +57,7 @@ from pretix.base.models import (
 from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import CartManager, get_fees
 from pretix.base.services.pricing import apply_rounding
+from pretix.base.signals import customer_product_price
 from pretix.base.templatetags.money import money_filter
 from pretix.helpers.cookies import set_cookie_without_samesite
 from pretix.multidomain.urlreverse import eventreverse
@@ -399,6 +400,14 @@ def cart_exists(request):
     return bool(request._cart_cache)
 
 
+def hosted_shop_pricing_customer(request):
+    customer = getattr(request, 'customer', None)
+    namespaced = request.resolver_match and request.resolver_match.kwargs.get('cart_namespace')
+    if customer and not namespaced and request.GET.get('iframe') != '1' and customer_product_price.has_active_receivers(request.event):
+        return customer
+    return None
+
+
 def get_cart(request):
     from pretix.presale.views.cart import (
         bind_cart_pricing_customer, get_or_create_cart_id,
@@ -409,11 +418,6 @@ def get_cart(request):
         if not cart_id:
             request._cart_cache = CartPosition.objects.none()
         else:
-            if bind_cart_pricing_customer(request, cart_id):
-                CartManager(
-                    event=request.event, cart_id=cart_id, sales_channel=request.sales_channel,
-                    invoice_address=get_cart_invoice_address(request),
-                ).recompute_final_prices_and_taxes()
             qqs = request.event.questions.all()
             qqs = qqs.filter(ask_during_checkin=False, hidden=False, container_type=Question.ContainerType.ORDERPOSITION)
             request._cart_cache = CartPosition.objects.filter(
@@ -455,6 +459,11 @@ def get_cart(request):
                 cp.event = request.event
                 if cp.addon_to_id:
                     cp.addon_to = by_id[cp.addon_to_id]
+            if by_id and bind_cart_pricing_customer(request, cart_id):
+                CartManager(
+                    event=request.event, cart_id=cart_id, sales_channel=request.sales_channel,
+                    invoice_address=cached_invoice_address(request),
+                ).recompute_final_prices_and_taxes(positions=by_id.values())
     return request._cart_cache
 
 

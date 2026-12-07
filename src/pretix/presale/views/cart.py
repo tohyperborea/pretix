@@ -65,7 +65,6 @@ from pretix.base.services.cart import (
     CartError, add_items_to_cart, apply_voucher, clear_cart, error_messages,
     extend_cart_reservation, remove_cart_position,
 )
-from pretix.base.signals import customer_product_price
 from pretix.base.timemachine import time_machine_now
 from pretix.base.views.tasks import AsyncAction
 from pretix.helpers.http import redirect_to_url
@@ -76,7 +75,8 @@ from pretix.presale.productlist import (
 )
 from pretix.presale.views import (
     CartMixin, EventViewMixin, allow_cors_if_namespaced,
-    allow_frame_if_namespaced, get_cart, iframe_entry_view_wrapper,
+    allow_frame_if_namespaced, get_cart, hosted_shop_pricing_customer,
+    iframe_entry_view_wrapper,
 )
 from pretix.presale.views.robots import NoSearchIndexViewMixin
 
@@ -424,9 +424,8 @@ def get_or_create_cart_id(request, create=True):
 
 def bind_cart_pricing_customer(request, cart_id):
     """Bind the authenticated customer and report whether to run hosted-shop pricing."""
-    customer = getattr(request, 'customer', None)
-    namespaced = request.resolver_match and request.resolver_match.kwargs.get('cart_namespace')
-    if not customer or namespaced or request.GET.get('iframe') == '1' or not customer_product_price.has_active_receivers(request.event):
+    customer = hosted_shop_pricing_customer(request)
+    if not customer:
         return False
     cart_data = request.session['carts'][cart_id]
     if cart_data.get('pricing_customer') == customer.pk:
