@@ -55,7 +55,7 @@ from pretix.base.models import (
     QuestionAnswer, QuestionOption, TaxRule,
 )
 from pretix.base.models.orders import CheckoutSession
-from pretix.base.services.cart import get_fees
+from pretix.base.services.cart import CartManager, get_fees
 from pretix.base.services.pricing import apply_rounding
 from pretix.base.templatetags.money import money_filter
 from pretix.helpers.cookies import set_cookie_without_samesite
@@ -400,13 +400,20 @@ def cart_exists(request):
 
 
 def get_cart(request):
-    from pretix.presale.views.cart import get_or_create_cart_id
+    from pretix.presale.views.cart import (
+        bind_cart_pricing_customer, get_or_create_cart_id,
+    )
 
     if not hasattr(request, '_cart_cache'):
         cart_id = get_or_create_cart_id(request, create=False)
         if not cart_id:
             request._cart_cache = CartPosition.objects.none()
         else:
+            if bind_cart_pricing_customer(request, cart_id):
+                CartManager(
+                    event=request.event, cart_id=cart_id, sales_channel=request.sales_channel,
+                    invoice_address=get_cart_invoice_address(request),
+                ).recompute_final_prices_and_taxes()
             qqs = request.event.questions.all()
             qqs = qqs.filter(ask_during_checkin=False, hidden=False, container_type=Question.ContainerType.ORDERPOSITION)
             request._cart_cache = CartPosition.objects.filter(

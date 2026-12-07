@@ -3365,11 +3365,20 @@ class CartPosition(AbstractPosition):
             self.custom_price_input_is_net = not False
             self.save(update_fields=['custom_price_input', 'custom_price_input_is_net'])
 
-    def update_line_price(self, invoice_address, bundled_positions):
-        from pretix.base.services.pricing import get_line_price
+    def update_line_price(self, invoice_address, bundled_positions, pricing_customer=None):
+        from pretix.base.services.pricing import (
+            get_customer_product_price, get_line_price,
+        )
 
+        effective_price = self.price_after_voucher
+        if pricing_customer and not self.addon_to_id and not self.is_bundled and not bundled_positions:
+            customer_price = get_customer_product_price(
+                self.item, self.variation, self.subevent, pricing_customer, self.listed_price,
+            )
+            if customer_price is not None:
+                effective_price = min(effective_price, customer_price)
         line_price = get_line_price(
-            price_after_voucher=self.price_after_voucher,
+            price_after_voucher=effective_price,
             custom_price_input=self.custom_price_input,
             custom_price_input_is_net=self.custom_price_input_is_net,
             tax_rule=self.item.tax_rule,
