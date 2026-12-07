@@ -21,8 +21,8 @@ def membership_product_price(sender, *, item, variation, subevent, customer, lis
     ).values('membership_type_id')
     percent = sender.membership_discount_rules.filter(
         membership_type_id__in=membership_types,
-        products=item,
+        products__in=equity_products(sender.items.filter(pk=item.pk)),
     ).aggregate(percent=Max('discount_percent'))['percent']
-    if percent is None or not equity_products(sender.items.filter(pk=item.pk)).exists():
+    if percent is None:
         return None
     return round_decimal(listed_price * (1 - percent / Decimal(100)), sender.currency)
