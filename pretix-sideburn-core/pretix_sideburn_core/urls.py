@@ -1,7 +1,8 @@
 from django.urls import re_path
 
 from .allowlist import (
-    AllowlistAddView, AllowlistDeleteView, AllowlistListView, allowlist_customer_select2,
+    AllowlistAddView, AllowlistDeleteView, AllowlistListView, AllowlistSyncView,
+    allowlist_customer_select2,
 )
 from .denylist import (
     DenylistAddView, DenylistDeleteView, DenylistListView, DenylistUpdateView,
@@ -139,6 +140,11 @@ urlpatterns = [
         r"^control/organizer/(?P<organizer>[^/]+)/sideburn-core/allowlist/$",
         AllowlistListView.as_view(),
         name="allowlist",
+    ),
+    re_path(
+        r"^control/organizer/(?P<organizer>[^/]+)/sideburn-core/allowlist/sync/$",
+        AllowlistSyncView.as_view(),
+        name="allowlist.sync",
     ),
     re_path(
         r"^control/organizer/(?P<organizer>[^/]+)/sideburn-core/allowlist/add/$",
