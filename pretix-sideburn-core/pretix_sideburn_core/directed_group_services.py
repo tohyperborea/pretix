@@ -126,9 +126,9 @@ def _send_voucher_email(slot: DirectedGroupSlot, voucher: Voucher, user=None) ->
 
 
 def _voucher_tag(group: DirectedGroup) -> str:
-    """Single pretix voucher tag: ``Category / Group`` or just the group name."""
+    """Single pretix voucher tag: ``Category | Group`` or just the group name."""
     if group.category_id:
-        return f"{group.category.name} / {group.name}"[:255]
+        return f"{group.category.name} | {group.name}"[:255]
     return group.name[:255]
 
 
