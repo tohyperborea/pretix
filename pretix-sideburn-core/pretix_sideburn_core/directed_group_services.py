@@ -125,10 +125,18 @@ def _send_voucher_email(slot: DirectedGroupSlot, voucher: Voucher, user=None) ->
     pass
 
 
+def _voucher_tag(group: DirectedGroup) -> str:
+    """Single pretix voucher tag: ``Category / Group`` or just the group name."""
+    if group.category_id:
+        return f"{group.category.name} / {group.name}"[:255]
+    return group.name[:255]
+
+
 @transaction.atomic
 def _create_and_attach_voucher(slot: DirectedGroupSlot, user=None) -> Voucher:
     group = slot.group
     event = group.event
+    tag = _voucher_tag(group)
     comment = _("Directed group {group} for {email} / {name}").format(
         group=group.name,
         email=slot.email,
@@ -140,7 +148,7 @@ def _create_and_attach_voucher(slot: DirectedGroupSlot, user=None) -> Voucher:
         valid_until=now() + timedelta(hours=event.settings.waiting_list_hours),
         item=group.item,
         variation=group.variation,
-        tag="directed-group",
+        tag=tag,
         comment=comment,
         block_quota=True,
         allow_ignore_quota=False,
@@ -150,7 +158,7 @@ def _create_and_attach_voucher(slot: DirectedGroupSlot, user=None) -> Voucher:
         {
             "item": group.item_id,
             "variation": group.variation_id,
-            "tag": "directed-group",
+            "tag": tag,
             "block_quota": True,
             "valid_until": voucher.valid_until.isoformat() if voucher.valid_until else None,
             "max_usages": 1,
