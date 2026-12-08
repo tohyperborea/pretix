@@ -11,19 +11,21 @@ from i18nfield.strings import LazyI18nString
 
 from pretix.base.models import Order
 from pretix.base.settings import settings_hierarkey
+from pretix.base.services.placeholders import SimpleFunctionalTextPlaceholder
 from pretix.base.signals import (
-    event_copy_data, item_copy_data, waiting_list_send_voucher,
-    waitinglist_entry_validate,
+    event_copy_data, item_copy_data, register_text_placeholders,
+    waiting_list_send_voucher, waitinglist_entry_validate,
 )
 from pretix.control.signals import item_forms, nav_event, nav_organizer, waitinglist_index_html
-from pretix.multidomain.urlreverse import eventreverse
+from pretix.multidomain.urlreverse import eventreverse, eventreverse_absolute
 from pretix.presale.signals import (
     customer_order_actions, front_page_bottom, process_request,
     waitinglist_form_class,
 )
 
 from .dgm import (
-    dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
+    copy_dgm_mail_settings, dgm_enabled, dgm_leader_deadline, set_dgm_enabled,
+    set_dgm_leader_deadline,
 )
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
@@ -73,6 +75,7 @@ def copy_directed_groups(sender, other, item_map, variation_map, **kwargs):
         set_dgm_leader_deadline(
             sender, new_item.pk, dgm_leader_deadline(other, old_item_id)
         )
+        copy_dgm_mail_settings(other, old_item_id, sender, new_item.pk)
 
     category_map = {}
     for category in other.directed_group_categories.all():
@@ -215,6 +218,67 @@ def copy_item_dgm_settings(sender, source, target, **kwargs):
     set_dgm_leader_deadline(
         target.event, target.pk, dgm_leader_deadline(source.event, source.pk)
     )
+    copy_dgm_mail_settings(source.event, source.pk, target.event, target.pk)
+
+
+@receiver(register_text_placeholders, dispatch_uid="sideburn_core_dgm_mail_placeholders")
+def register_dgm_mail_placeholders(sender, **kwargs):
+    """Placeholders for DGS voucher emails (product settings + send-time context)."""
+    return [
+        SimpleFunctionalTextPlaceholder(
+            "code",
+            ["voucher"],
+            lambda voucher: voucher.code,
+            "68CYU2H6ZTP3WLK5",
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "url",
+            ["event", "voucher"],
+            lambda event, voucher: (
+                eventreverse_absolute(event, "presale:event.redeem")
+                + "?voucher="
+                + voucher.code
+            ),
+            lambda event: (
+                eventreverse_absolute(event, "presale:event.redeem")
+                + "?voucher=68CYU2H6ZTP3WLK5"
+            ),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "hours",
+            ["event"],
+            lambda event: event.settings.waiting_list_hours,
+            lambda event: event.settings.waiting_list_hours,
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "product",
+            ["voucher"],
+            lambda voucher: str(voucher.item.name) if voucher.item_id else "",
+            _("Sample Admission Ticket"),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "group",
+            ["directed_group_slot"],
+            lambda directed_group_slot: directed_group_slot.group.name,
+            _("Camp Foo"),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "name",
+            ["directed_group_slot"],
+            lambda directed_group_slot: directed_group_slot.name,
+            _("Alex"),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "category",
+            ["directed_group_slot"],
+            lambda directed_group_slot: (
+                directed_group_slot.group.category.name
+                if directed_group_slot.group.category_id
+                else ""
+            ),
+            _("Theme camps"),
+        ),
+    ]
 
 
 @receiver(nav_event, dispatch_uid="sideburn_core_nav_membership_discounts")
