@@ -27,7 +27,7 @@ from pretix.presale.signals import (
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
-from .directed_group_services import notify_leaders_of_canceled_directed_tickets
+from .directed_group_cancel_notify import notify_leaders_of_canceled_directed_tickets
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
 from .waitinglist import validate_no_active_voucher_duplicate

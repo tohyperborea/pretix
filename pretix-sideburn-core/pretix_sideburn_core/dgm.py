@@ -6,8 +6,6 @@ from __future__ import annotations
 from datetime import datetime
 
 from django.utils.timezone import now
-from django.utils.translation import gettext_noop
-from i18nfield.strings import LazyI18nString
 
 
 def _enabled_key(item_id):
@@ -57,29 +55,3 @@ def dgm_leader_editing_closed(event, item_id) -> bool:
         return False
     return now() >= deadline
 
-
-# --- Leader cancel notification (fixed template; not per-product settings) ---
-
-DEFAULT_CANCEL_MAIL_SUBJECT = LazyI18nString.from_gettext(
-    gettext_noop("Ticket canceled in your directed group(s) for {event}")
-)
-
-DEFAULT_CANCEL_MAIL_TEXT = LazyI18nString.from_gettext(
-    gettext_noop(
-        """Hello,
-
-{name} ({email}) has canceled their ticket for {product} at {event}.
-
-This affects the following group(s) you lead:
-
-{groups}
-
-The assignee is still listed on your directed groups page so you can clear
-the slot and assign it to someone else if you want:
-
-{url}
-
-Best regards,
-Your {event} team"""
-    )
-)

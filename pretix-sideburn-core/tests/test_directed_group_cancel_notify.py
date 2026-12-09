@@ -17,7 +17,7 @@ from pretix.base.models import (
 )
 from pretix.base.services.orders import OrderChangeManager, cancel_order
 from pretix_sideburn_core.dgm import set_dgm_enabled
-from pretix_sideburn_core.directed_group_services import (
+from pretix_sideburn_core.directed_group_cancel_notify import (
     LEADER_CANCEL_NOTIFY_ACTION, notify_leaders_of_canceled_directed_tickets,
 )
 from pretix_sideburn_core.directed_group_status import get_slot_display_status
