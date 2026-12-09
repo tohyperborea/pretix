@@ -10,13 +10,15 @@ from django.utils.translation import gettext_lazy as _, gettext_noop
 from i18nfield.strings import LazyI18nString
 
 from pretix.base.models import Order
+from pretix.base.services.placeholders import SimpleFunctionalTextPlaceholder
 from pretix.base.settings import settings_hierarkey
 from pretix.base.signals import (
-    event_copy_data, item_copy_data, waiting_list_send_voucher,
+    event_copy_data, item_copy_data, order_canceled, order_changed,
+    register_text_placeholders, waiting_list_send_voucher,
     waitinglist_entry_validate,
 )
 from pretix.control.signals import item_forms, nav_event, nav_organizer, waitinglist_index_html
-from pretix.multidomain.urlreverse import eventreverse
+from pretix.multidomain.urlreverse import eventreverse, eventreverse_absolute
 from pretix.presale.signals import (
     customer_order_actions, front_page_bottom, process_request,
     waitinglist_form_class,
@@ -25,6 +27,7 @@ from pretix.presale.signals import (
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
+from .directed_group_services import notify_leaders_of_canceled_directed_tickets
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
 from .waitinglist import validate_no_active_voucher_duplicate
@@ -215,6 +218,49 @@ def copy_item_dgm_settings(sender, source, target, **kwargs):
     set_dgm_leader_deadline(
         target.event, target.pk, dgm_leader_deadline(source.event, source.pk)
     )
+
+
+@receiver(order_canceled, dispatch_uid="sideburn_core_dgm_order_canceled")
+def dgm_notify_on_order_canceled(sender, order, **kwargs):
+    notify_leaders_of_canceled_directed_tickets(order)
+
+
+@receiver(order_changed, dispatch_uid="sideburn_core_dgm_order_changed")
+def dgm_notify_on_order_changed(sender, order, **kwargs):
+    notify_leaders_of_canceled_directed_tickets(order)
+
+
+@receiver(register_text_placeholders, dispatch_uid="sideburn_core_dgm_cancel_mail_placeholders")
+def register_dgm_cancel_mail_placeholders(sender, **kwargs):
+    """Placeholders for fixed leader cancel-notification emails."""
+    return [
+        SimpleFunctionalTextPlaceholder(
+            "email",
+            ["email"],
+            lambda email: email,
+            "alex@example.org",
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "product",
+            ["product"],
+            lambda product: product,
+            _("Sample Admission Ticket"),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "groups",
+            ["groups"],
+            lambda groups: groups,
+            _("Camp Foo, Camp Bar"),
+        ),
+        SimpleFunctionalTextPlaceholder(
+            "url",
+            ["leader_url"],
+            lambda leader_url: leader_url,
+            lambda event: eventreverse_absolute(
+                event, "plugins:pretix_sideburn_core:directed_groups.leader"
+            ),
+        ),
+    ]
 
 
 @receiver(nav_event, dispatch_uid="sideburn_core_nav_membership_discounts")
