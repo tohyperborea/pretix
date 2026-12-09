@@ -159,7 +159,7 @@ def _already_ticketed_siblings(slot: DirectedGroupSlot):
     return list(qs.select_related("group", "group__leader", "group__item", "group__event"))
 
 
-def _stamp_ticket_canceled(slot: DirectedGroupSlot) -> bool:
+def _set_ticket_canceled(slot: DirectedGroupSlot) -> bool:
     """Set decision to ticket_canceled. Returns True if the row changed."""
     if slot.decision == DirectedGroupSlot.DECISION_TICKET_CANCELED:
         return False
@@ -209,7 +209,7 @@ def _send_leader_cancel_email(leader, slots: list[DirectedGroupSlot], *, member_
 
 def notify_leaders_of_canceled_directed_tickets(order: Order) -> None:
     """
-    Stamp affected directed-group slots as ticket_canceled and email each leader once.
+    Set affected directed-group slots to ticket_canceled and email each leader once.
 
     Covers full order cancel and individual position cancels. Idempotent via order
     log entries. Does not auto-clear slots.
@@ -236,8 +236,8 @@ def notify_leaders_of_canceled_directed_tickets(order: Order) -> None:
     if not voucher_slots:
         return
 
-    # person+product -> slots to stamp (voucher slot + already_ticketed siblings)
-    to_stamp: dict[tuple, list[DirectedGroupSlot]] = {}
+    # person+product -> slots to set (voucher slot + already_ticketed siblings)
+    to_set: dict[tuple, list[DirectedGroupSlot]] = {}
     member_slot_by_key: dict[tuple, DirectedGroupSlot] = {}
 
     for slot in voucher_slots:
@@ -251,7 +251,7 @@ def notify_leaders_of_canceled_directed_tickets(order: Order) -> None:
             slot.group.variation_id,
         )
         siblings = _already_ticketed_siblings(slot)
-        existing = to_stamp.setdefault(key, [])
+        existing = to_set.setdefault(key, [])
         seen = {s.pk for s in existing}
         for s in [slot] + siblings:
             if s.pk not in seen:
@@ -259,14 +259,14 @@ def notify_leaders_of_canceled_directed_tickets(order: Order) -> None:
                 seen.add(s.pk)
         member_slot_by_key.setdefault(key, slot)
 
-    if not to_stamp:
+    if not to_set:
         return
 
-    stamped_by_leader: dict[int, list[DirectedGroupSlot]] = defaultdict(list)
+    slots_by_leader: dict[int, list[DirectedGroupSlot]] = defaultdict(list)
     member_for_leader: dict[int, DirectedGroupSlot] = {}
 
     with transaction.atomic():
-        for key, slots in to_stamp.items():
+        for key, slots in to_set.items():
             member_slot = member_slot_by_key[key]
             for slot in slots:
                 locked = (
@@ -276,14 +276,14 @@ def notify_leaders_of_canceled_directed_tickets(order: Order) -> None:
                     )
                     .get(pk=slot.pk)
                 )
-                _stamp_ticket_canceled(locked)
+                _set_ticket_canceled(locked)
                 leader = locked.group.leader
                 if leader is None or not (leader.email or "").strip():
                     continue
-                stamped_by_leader[leader.pk].append(locked)
+                slots_by_leader[leader.pk].append(locked)
                 member_for_leader.setdefault(leader.pk, member_slot)
 
-    for leader_id, slots in stamped_by_leader.items():
+    for leader_id, slots in slots_by_leader.items():
         slot_ids = [s.pk for s in slots]
         if _leader_cancel_already_logged(order, leader_id, slot_ids):
             continue

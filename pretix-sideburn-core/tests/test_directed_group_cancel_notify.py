@@ -129,7 +129,7 @@ def _already_ticketed_slot(env, group):
 
 @pytest.mark.django_db
 @scopes_disabled()
-def test_full_cancel_stamps_slot_and_emails_leader(env):
+def test_full_cancel_sets_slot_and_emails_leader(env):
     voucher = _voucher(env)
     slot = _ticket_slot(env, env["group_a"], voucher)
     order, _pos = _paid_order_with_voucher(env, voucher)
@@ -150,7 +150,7 @@ def test_full_cancel_stamps_slot_and_emails_leader(env):
 
 @pytest.mark.django_db
 @scopes_disabled()
-def test_already_ticketed_siblings_stamped_and_leaders_batched(env):
+def test_already_ticketed_siblings_set_and_leaders_batched(env):
     voucher = _voucher(env)
     slot_a = _ticket_slot(env, env["group_a"], voucher)
     slot_b = _already_ticketed_slot(env, env["group_b"])  # same leader
@@ -242,7 +242,7 @@ def test_non_dgs_voucher_ignored(env):
 
 @pytest.mark.django_db
 @scopes_disabled()
-def test_still_live_ticket_skips_stamp_and_notify(env):
+def test_still_live_ticket_skips_set_and_notify(env):
     voucher = _voucher(env)
     slot = _ticket_slot(env, env["group_a"], voucher)
     sibling = _already_ticketed_slot(env, env["group_b"])
