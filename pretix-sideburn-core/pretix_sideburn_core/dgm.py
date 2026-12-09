@@ -54,3 +54,4 @@ def dgm_leader_editing_closed(event, item_id) -> bool:
     if deadline is None:
         return False
     return now() >= deadline
+

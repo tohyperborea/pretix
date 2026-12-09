@@ -147,11 +147,13 @@ class DirectedGroupSlot(models.Model):
     DECISION_REJECTED = "rejected"
     DECISION_NO_ACCOUNT = "no_account"
     DECISION_ALREADY_TICKETED = "already_ticketed"
+    DECISION_TICKET_CANCELED = "ticket_canceled"
     DECISION_CHOICES = (
         (DECISION_PENDING, _("Pending approval")),
         (DECISION_REJECTED, _("Rejected")),
         (DECISION_NO_ACCOUNT, _("No account")),
         (DECISION_ALREADY_TICKETED, _("Already ticketed")),
+        (DECISION_TICKET_CANCELED, _("Ticket canceled")),
     )
 
     group = models.ForeignKey(

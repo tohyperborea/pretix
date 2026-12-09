@@ -26,9 +26,9 @@ def get_slot_display_status(slot: DirectedGroupSlot) -> SlotDisplayStatus:
     """
     Derived leader/admin-facing status for a directed-group slot.
 
-    Workflow decisions (no_account / already_ticketed / rejected / pending) win over
-    voucher/order state. After a voucher is sent, decision is cleared and status comes
-    from the voucher and its order positions.
+    Workflow decisions (no_account / already_ticketed / rejected / pending /
+    ticket_canceled) win over voucher/order state. After a voucher is sent, decision
+    is cleared and status comes from the voucher and its order positions.
 
     ``ticket_purchased`` requires a paid order; unpaid/pending orders stay
     ``voucher_sent``.
@@ -37,6 +37,8 @@ def get_slot_display_status(slot: DirectedGroupSlot) -> SlotDisplayStatus:
         return "no_account"
     if slot.decision == DirectedGroupSlot.DECISION_ALREADY_TICKETED:
         return "already_ticketed"
+    if slot.decision == DirectedGroupSlot.DECISION_TICKET_CANCELED:
+        return "ticket_canceled"
     if slot.decision == DirectedGroupSlot.DECISION_REJECTED:
         return "denied"
     if slot.decision == DirectedGroupSlot.DECISION_PENDING:
