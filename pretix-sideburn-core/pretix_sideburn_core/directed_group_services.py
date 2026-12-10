@@ -1,7 +1,7 @@
 """
-Directed Group Management assignment services (SID-231).
+Directed Group Management assignment services (SID-231, SID-234).
 
-No UI — admin/leader views call these. Familiarity is always via
+Admin/leader/assignee views call these. Familiarity is always via
 ``get_customer_familiarity_status`` (mock in unit tests).
 """
 from __future__ import annotations
@@ -335,3 +335,167 @@ def clear_slot(slot: DirectedGroupSlot, *, as_leader: bool = True) -> None:
             _("This slot cannot be cleared in its current state."),
         )
     slot.delete()
+
+
+def _slot_owned_by_customer(slot: DirectedGroupSlot, customer) -> bool:
+    if slot.customer_id and slot.customer_id == customer.pk:
+        return True
+    return bool(customer.email) and slot.email.lower() == customer.email.lower()
+
+
+def assignee_slots_for_event(event, customer):
+    """Directed-group slots on ``event`` belonging to ``customer`` (by FK or email)."""
+    person = Q(email__iexact=customer.email)
+    if customer.pk:
+        person |= Q(customer_id=customer.pk)
+    return (
+        DirectedGroupSlot.objects.filter(group__event=event)
+        .filter(person)
+        .select_related("group", "group__item", "group__variation", "voucher", "customer")
+        .order_by("group__item_id", "group__variation_id", "group__name", "pk")
+    )
+
+
+def _product_key(slot: DirectedGroupSlot):
+    return (slot.group.item_id, slot.group.variation_id)
+
+
+def swap_eligible_pairs_for_event(event, customer) -> list[dict]:
+    """
+    Swap-eligible groups for ``customer`` on ``event``.
+
+    Each dict has ``ticketed`` (one ``ticket_purchased`` slot) and ``already``
+    (list of ``already_ticketed`` siblings for the same product key).
+    """
+    by_product: dict[tuple, dict] = {}
+    for slot in assignee_slots_for_event(event, customer):
+        status = get_slot_display_status(slot)
+        key = _product_key(slot)
+        bucket = by_product.setdefault(key, {"ticketed": [], "already": []})
+        if status == "ticket_purchased" and slot.voucher_id:
+            bucket["ticketed"].append(slot)
+        elif status == "already_ticketed":
+            bucket["already"].append(slot)
+
+    pairs = []
+    for bucket in by_product.values():
+        if len(bucket["ticketed"]) == 1 and bucket["already"]:
+            pairs.append({"ticketed": bucket["ticketed"][0], "already": bucket["already"]})
+    return pairs
+
+
+def customer_has_swap_eligible_pair(event, customer) -> bool:
+    return bool(swap_eligible_pairs_for_event(event, customer))
+
+
+@transaction.atomic
+def swap_slot_provenance(
+    ticketed_slot: DirectedGroupSlot,
+    already_slot: DirectedGroupSlot,
+    *,
+    customer,
+) -> tuple[DirectedGroupSlot, DirectedGroupSlot]:
+    """
+    Move voucher ownership from a ``ticket_purchased`` slot to an
+    ``already_ticketed`` sibling for the same product (assignee-driven).
+    """
+    ids = sorted([ticketed_slot.pk, already_slot.pk])
+    locked = {
+        s.pk: s
+        for s in DirectedGroupSlot.objects.select_for_update(of=OF_SELF)
+        .select_related("group", "group__event", "voucher", "customer")
+        .filter(pk__in=ids)
+    }
+    if ticketed_slot.pk not in locked or already_slot.pk not in locked:
+        raise DirectedGroupServiceError("invalid_state", _("One of the slots no longer exists."))
+    ticketed_slot = locked[ticketed_slot.pk]
+    already_slot = locked[already_slot.pk]
+
+    if not _slot_owned_by_customer(ticketed_slot, customer) or not _slot_owned_by_customer(
+        already_slot, customer
+    ):
+        raise DirectedGroupServiceError(
+            "not_owner",
+            _("You can only change ticket provenance for your own assignments."),
+        )
+
+    tg, ag = ticketed_slot.group, already_slot.group
+    if (
+        tg.event_id != ag.event_id
+        or tg.item_id != ag.item_id
+        or tg.variation_id != ag.variation_id
+    ):
+        raise DirectedGroupServiceError(
+            "product_mismatch",
+            _("Both assignments must be for the same product."),
+        )
+
+    if get_slot_display_status(ticketed_slot) != "ticket_purchased" or not ticketed_slot.voucher_id:
+        raise DirectedGroupServiceError(
+            "invalid_state",
+            _("The current ticket source must be a purchased directed-group ticket."),
+        )
+    if get_slot_display_status(already_slot) != "already_ticketed":
+        raise DirectedGroupServiceError(
+            "invalid_state",
+            _("The target assignment must be marked already ticketed."),
+        )
+
+    voucher = ticketed_slot.voucher
+    when = now()
+
+    ticketed_slot.voucher = None
+    ticketed_slot.decision = DirectedGroupSlot.DECISION_ALREADY_TICKETED
+    ticketed_slot.decided_at = when
+    ticketed_slot.decided_by = None
+    ticketed_slot.save(
+        update_fields=["voucher", "decision", "decided_at", "decided_by"]
+    )
+
+    already_slot.voucher = voucher
+    already_slot.decision = ""
+    already_slot.decided_at = when
+    already_slot.decided_by = None
+    already_slot.save(
+        update_fields=["voucher", "decision", "decided_at", "decided_by"]
+    )
+
+    return ticketed_slot, already_slot
+
+
+def find_ticketed_sibling_for_claim(already_slot: DirectedGroupSlot, customer):
+    """
+    Resolve the unique ``ticket_purchased`` sibling for an ``already_ticketed``
+    claim, or raise ``DirectedGroupServiceError``.
+    """
+    if not _slot_owned_by_customer(already_slot, customer):
+        raise DirectedGroupServiceError(
+            "not_owner",
+            _("You can only change ticket provenance for your own assignments."),
+        )
+    if get_slot_display_status(already_slot) != "already_ticketed":
+        raise DirectedGroupServiceError(
+            "invalid_state",
+            _("The target assignment must be marked already ticketed."),
+        )
+
+    candidates = []
+    for slot in assignee_slots_for_event(already_slot.group.event, customer):
+        if slot.pk == already_slot.pk:
+            continue
+        if _product_key(slot) != _product_key(already_slot):
+            continue
+        if get_slot_display_status(slot) == "ticket_purchased" and slot.voucher_id:
+            candidates.append(slot)
+
+    if len(candidates) == 0:
+        raise DirectedGroupServiceError(
+            "invalid_state",
+            _("There is no purchased directed-group ticket to move to this group."),
+        )
+    if len(candidates) > 1:
+        raise DirectedGroupServiceError(
+            "invalid_state",
+            _("Multiple purchased tickets found; contact Sideburn admin for help."),
+        )
+    return candidates[0]
