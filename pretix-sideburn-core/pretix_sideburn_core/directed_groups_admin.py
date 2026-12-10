@@ -28,34 +28,10 @@ from .directed_group_services import (
     CLEARABLE_STATUSES, DirectedGroupServiceError, approve_slot, clear_slot,
     reject_slot, resend_voucher, retry_slot, submit_slot,
 )
-from .directed_group_status import get_slot_display_status
+from .directed_group_status import (
+    SLOT_STATUS_LABEL_CLASS, SLOT_STATUS_LABELS, get_slot_display_status,
+)
 from .models import DirectedGroup, DirectedGroupCategory, DirectedGroupSlot
-
-SLOT_STATUS_LABELS = {
-    "empty": _("Empty"),
-    "no_account": _("No account"),
-    "already_ticketed": _("Already ticketed"),
-    "denied": _("Denied"),
-    "approval_pending": _("Pending approval"),
-    "ticket_purchased": _("Ticket purchased"),
-    "ticket_canceled": _("Ticket canceled"),
-    "voucher_expired": _("Voucher expired"),
-    "voucher_sent": _("Voucher sent"),
-}
-
-# Slot status chips: orange = leader must act; yellow = someone else must act
-# (admin / assignee); green / blue = settled; red = failed / canceled.
-SLOT_STATUS_LABEL_CLASS = {
-    "empty": "label-default",
-    "ticket_purchased": "label-success",
-    "already_ticketed": "label-info",
-    "approval_pending": "label-warning",  # admin
-    "voucher_sent": "label-warning",  # assignee
-    "no_account": "label-dgm-orange",  # leader
-    "voucher_expired": "label-dgm-orange",  # leader
-    "denied": "label-danger",
-    "ticket_canceled": "label-danger",
-}
 
 
 def _can_write_dgm(request):

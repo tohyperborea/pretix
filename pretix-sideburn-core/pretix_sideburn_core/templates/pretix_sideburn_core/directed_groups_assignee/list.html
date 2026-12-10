@@ -1,0 +1,70 @@
+{% extends "pretixpresale/event/base.html" %}
+{% load i18n %}
+{% load icon %}
+{% load eventurl %}
+{% load static %}
+{% block title %}{% trans "My directed group assignments" %}{% endblock %}
+{% block custom_header %}
+    {{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static "pretix_sideburn_core/css/directed_groups_list.css" %}">
+{% endblock %}
+{% block content %}
+    <h2>
+        {% icon "ticket" %}
+        {% trans "My directed group assignments" %}
+    </h2>
+    {% if has_claimable %}
+        <p class="help-block">
+            {% blocktrans trimmed %}
+                You are listed as a member of multiple directed groups. You can choose which
+                group should be treated as the source of your ticket.
+            {% endblocktrans %}
+        </p>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="table table-condensed">
+            <thead>
+                <tr>
+                    <th>{% trans "Category" %}</th>
+                    <th>{% trans "Group" %}</th>
+                    <th>{% trans "Product" %}</th>
+                    <th>{% trans "Status" %}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in slot_rows %}
+                    <tr>
+                        <td>{% if row.group.category %}{{ row.group.category.name }}{% else %}—{% endif %}</td>
+                        <td>{{ row.group.name }}</td>
+                        <td>
+                            {{ row.group.item }}
+                            {% if row.group.variation %} – {{ row.group.variation }}{% endif %}
+                        </td>
+                        <td>
+                            <span class="label {{ row.status_label_class }}">{{ row.status_label }}</span>
+                        </td>
+                        <td class="text-right">
+                            {% if row.can_claim %}
+                                <form method="post" class="form-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary btn-sm"
+                                            formaction="{% eventurl request.event "plugins:pretix_sideburn_core:directed_groups.assignee.claim" slot_pk=row.slot.pk %}"
+                                            onclick="return confirm('{% blocktrans trimmed with group=row.group.name source=row.current_source_group.name %}Use {{ group }} as your ticket source instead of {{ source }}?{% endblocktrans %}');">
+                                        {% blocktrans trimmed with source=row.current_source_group.name %}
+                                            Use this group as my ticket source (instead of {{ source }})
+                                        {% endblocktrans %}
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5">{% trans "You have no directed group assignments for this event." %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

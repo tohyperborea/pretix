@@ -1,0 +1,21 @@
+{% load i18n %}
+<aside class="front-page" aria-labelledby="directed-groups-assignee">
+    <h3 id="directed-groups-assignee">{% trans "Directed group ticket source" %}</h3>
+    <div class="row">
+        <div class="col-md-8 col-sm-6 col-xs-12">
+            <p>
+                {% blocktrans trimmed %}
+                    You are listed as a member of multiple directed groups. You can choose
+                    which group should be treated as the source of your ticket.
+                {% endblocktrans %}
+            </p>
+        </div>
+        <div class="col-md-4 col-sm-6 col-xs-12">
+            <a href="{{ assignee_url }}" class="btn btn-default btn-block">
+                <span class="fa fa-exchange" aria-hidden="true"></span>
+                {% trans "Choose ticket source" %}
+            </a>
+        </div>
+        <div class="clearfix"></div>
+    </div>
+</aside>
