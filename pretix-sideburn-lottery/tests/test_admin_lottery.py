@@ -181,7 +181,6 @@ def test_lottery_gives_group_members_consecutive_positions(client, admin_lottery
 
 @pytest.mark.django_db
 def test_waitinglist_admin_shows_group_code(client, admin_lottery_env):
-    # SID-169: control waiting list lists lottery group codes.
     client.login(email="dummy@dummy.dummy", password="dummy")
     event = admin_lottery_env["event"]
     item1 = admin_lottery_env["item1"]
