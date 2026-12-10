@@ -1,5 +1,5 @@
 """
-Directed Group Management assignment services (SID-231, SID-234).
+Directed Group Management assignment services.
 
 Admin/leader/assignee views call these. Familiarity is always via
 ``get_customer_familiarity_status`` (mock in unit tests).

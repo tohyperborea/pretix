@@ -216,22 +216,22 @@ def _event_index(env):
 @scopes_disabled()
 def test_swap_moves_voucher_and_flips_statuses(env):
     voucher = _voucher(env, tag="Theme camps | Camp Foo")
-    ticketed = _ticket_purchased_slot(env, env["group_a"], voucher)
-    already = _already_ticketed_slot(env, env["group_b"])
-    voucher_id = ticketed.voucher_id
+    purchased = _ticket_purchased_slot(env, env["group_a"], voucher)
+    already_ticketed = _already_ticketed_slot(env, env["group_b"])
+    voucher_id = purchased.voucher_id
     order_pks = list(
         OrderPosition.objects.filter(voucher_id=voucher_id).values_list("pk", flat=True)
     )
 
     demoted, claimed = swap_slot_provenance(
-        ticketed, already, customer=env["assignee"]
+        purchased, already_ticketed, customer=env["assignee"]
     )
 
     demoted.refresh_from_db()
     claimed.refresh_from_db()
     voucher.refresh_from_db()
-    assert demoted.pk == ticketed.pk
-    assert claimed.pk == already.pk
+    assert demoted.pk == purchased.pk
+    assert claimed.pk == already_ticketed.pk
     assert demoted.voucher_id is None
     assert demoted.decision == DirectedGroupSlot.DECISION_ALREADY_TICKETED
     assert get_slot_display_status(demoted) == "already_ticketed"
