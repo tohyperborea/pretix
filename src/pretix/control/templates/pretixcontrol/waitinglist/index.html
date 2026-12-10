@@ -172,7 +172,7 @@
                     <th>{% trans "Phone number" %}</th>
                     {% endif %}
                     <th>{% trans "Product" %}</th>
-                    {# Sideburn: lottery group code (SID-169). #}
+                    {# Sideburn: Lottery group codes must be visible on the waiting list. #}
                     <th>{% trans "Group" %}</th>
                     {% if request.event.has_subevents %}
                         <th>{% trans "Date" context "subevent" %}</th>
@@ -216,7 +216,7 @@
                                 – {{ e.variation }}
                             {% endif %}
                         </td>
-                        {# Sideburn: lottery group code (SID-169). #}
+                        {# Sideburn: Lottery group codes must be visible on the waiting list. #}
                         <td>
                             {% if e.lottery_group_membership %}
                                 {{ e.lottery_group_membership.group.code }}
