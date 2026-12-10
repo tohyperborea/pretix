@@ -11,6 +11,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from pretix.multidomain.urlreverse import eventreverse
+from pretix.presale.views import EventViewMixin
 from pretix.presale.views.customer import CustomerRequiredMixin
 
 from .directed_group_services import (
@@ -62,7 +63,13 @@ def _claimable_already_pks(event, customer) -> dict[int, DirectedGroupSlot]:
     return claimable
 
 
-class DirectedGroupAssigneeListView(CustomerRequiredMixin, TemplateView):
+class DirectedGroupAssigneeListView(EventViewMixin, CustomerRequiredMixin, TemplateView):
+    """
+    EventViewMixin must win over TemplateView's URL kwargs: on the main domain
+    the path includes ``event``/``organizer`` slug strings that would otherwise
+    shadow the Event object and break pretixpresale/event/base.html.
+    """
+
     template_name = "pretix_sideburn_core/directed_groups_assignee/list.html"
 
     def dispatch(self, request, *args, **kwargs):

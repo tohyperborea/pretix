@@ -19,7 +19,9 @@ from pretix_sideburn_core.directed_group_services import (
     swap_slot_provenance,
 )
 from pretix_sideburn_core.directed_group_status import get_slot_display_status
-from pretix_sideburn_core.models import DirectedGroup, DirectedGroupSlot
+from pretix_sideburn_core.models import (
+    DirectedGroup, DirectedGroupCategory, DirectedGroupSlot,
+)
 
 ASSIGNEE_EMAIL = "assignee@example.org"
 ASSIGNEE_PASSWORD = "assigneepass"
@@ -63,11 +65,22 @@ def env():
     )
     other.set_password(OTHER_PASSWORD)
     other.save()
+    category = DirectedGroupCategory.objects.create(event=event, name="Theme camps")
     group_a = DirectedGroup.objects.create(
-        event=event, item=item, leader=leader, name="Camp Foo", slot_count=3
+        event=event,
+        item=item,
+        category=category,
+        leader=leader,
+        name="Camp Foo",
+        slot_count=3,
     )
     group_b = DirectedGroup.objects.create(
-        event=event, item=item, leader=leader, name="Camp Bar", slot_count=3
+        event=event,
+        item=item,
+        category=category,
+        leader=leader,
+        name="Camp Bar",
+        slot_count=3,
     )
     group_other_product = DirectedGroup.objects.create(
         event=event, item=other_item, leader=leader, name="VIP Camp", slot_count=2
@@ -80,20 +93,22 @@ def env():
         "leader": leader,
         "assignee": assignee,
         "other": other,
+        "category": category,
         "group_a": group_a,
         "group_b": group_b,
         "group_other_product": group_other_product,
     }
 
 
-def _voucher(env, item=None):
+def _voucher(env, item=None, *, tag="Camp Foo"):
     return Voucher.objects.create(
         event=env["event"],
         item=item or env["item"],
         max_usages=1,
         redeemed=1,
         block_quota=True,
-        tag="directed-group",
+        tag=tag,
+        comment="Directed group Camp Foo for assignee@example.org / Alex",
         valid_until=now() + timedelta(hours=72),
     )
 
@@ -200,7 +215,8 @@ def _event_index(env):
 @pytest.mark.django_db
 @scopes_disabled()
 def test_swap_moves_voucher_and_flips_statuses(env):
-    ticketed = _ticket_purchased_slot(env, env["group_a"])
+    voucher = _voucher(env, tag="Theme camps | Camp Foo")
+    ticketed = _ticket_purchased_slot(env, env["group_a"], voucher)
     already = _already_ticketed_slot(env, env["group_b"])
     voucher_id = ticketed.voucher_id
     order_pks = list(
@@ -213,6 +229,7 @@ def test_swap_moves_voucher_and_flips_statuses(env):
 
     demoted.refresh_from_db()
     claimed.refresh_from_db()
+    voucher.refresh_from_db()
     assert demoted.pk == ticketed.pk
     assert claimed.pk == already.pk
     assert demoted.voucher_id is None
@@ -223,6 +240,8 @@ def test_swap_moves_voucher_and_flips_statuses(env):
     assert get_slot_display_status(claimed) == "ticket_purchased"
     assert demoted.decided_by_id is None
     assert claimed.decided_by_id is None
+    assert voucher.tag == "Theme camps | Camp Bar"
+    assert "Camp Bar" in voucher.comment
     assert list(
         OrderPosition.objects.filter(voucher_id=voucher_id).values_list("pk", flat=True)
     ) == order_pks
@@ -336,6 +355,23 @@ def test_assignee_page_requires_login(client, env):
     resp = client.get(_assignee_url(env))
     assert resp.status_code == 302
     assert "account/login" in resp.url
+
+
+@pytest.mark.django_db
+def test_assignee_page_renders_with_event_context(client, env):
+    """TemplateView URL kwargs must not shadow request.event (NoReverseMatch)."""
+    with scopes_disabled():
+        _ticket_purchased_slot(env, env["group_a"])
+        _already_ticketed_slot(env, env["group_b"])
+
+    _login_assignee(client, env)
+    resp = client.get(_assignee_url(env))
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "Theme camps" in content
+    assert "Camp Foo" in content
+    assert "Camp Bar" in content
+    assert "Use this group as my ticket source" in content
 
 
 @pytest.mark.django_db

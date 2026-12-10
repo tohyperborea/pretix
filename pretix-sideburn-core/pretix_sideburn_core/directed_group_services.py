@@ -125,22 +125,34 @@ def _send_voucher_email(slot: DirectedGroupSlot, voucher: Voucher, user=None) ->
     pass
 
 
+def _voucher_tag(group: DirectedGroup) -> str:
+    """Single pretix voucher tag: ``Category | Group`` or just the group name."""
+    if group.category_id:
+        return f"{group.category.name} | {group.name}"[:255]
+    return group.name[:255]
+
+
+def _voucher_comment(slot: DirectedGroupSlot) -> str:
+    return _("Directed group {group} for {email} / {name}").format(
+        group=slot.group.name,
+        email=slot.email,
+        name=slot.name,
+    )
+
+
 @transaction.atomic
 def _create_and_attach_voucher(slot: DirectedGroupSlot, user=None) -> Voucher:
     group = slot.group
     event = group.event
-    comment = _("Directed group {group} for {email} / {name}").format(
-        group=group.name,
-        email=slot.email,
-        name=slot.name,
-    )
+    tag = _voucher_tag(group)
+    comment = _voucher_comment(slot)
     voucher = Voucher.objects.create(
         event=event,
         max_usages=1,
         valid_until=now() + timedelta(hours=event.settings.waiting_list_hours),
         item=group.item,
         variation=group.variation,
-        tag="directed-group",
+        tag=tag,
         comment=comment,
         block_quota=True,
         allow_ignore_quota=False,
@@ -150,7 +162,7 @@ def _create_and_attach_voucher(slot: DirectedGroupSlot, user=None) -> Voucher:
         {
             "item": group.item_id,
             "variation": group.variation_id,
-            "tag": "directed-group",
+            "tag": tag,
             "block_quota": True,
             "valid_until": voucher.valid_until.isoformat() if voucher.valid_until else None,
             "max_usages": 1,
@@ -351,7 +363,14 @@ def assignee_slots_for_event(event, customer):
     return (
         DirectedGroupSlot.objects.filter(group__event=event)
         .filter(person)
-        .select_related("group", "group__item", "group__variation", "voucher", "customer")
+        .select_related(
+            "group",
+            "group__item",
+            "group__variation",
+            "group__category",
+            "voucher",
+            "customer",
+        )
         .order_by("group__item_id", "group__variation_id", "group__name", "pk")
     )
 
@@ -403,7 +422,13 @@ def swap_slot_provenance(
     locked = {
         s.pk: s
         for s in DirectedGroupSlot.objects.select_for_update(of=OF_SELF)
-        .select_related("group", "group__event", "voucher", "customer")
+        .select_related(
+            "group",
+            "group__event",
+            "group__category",
+            "voucher",
+            "customer",
+        )
         .filter(pk__in=ids)
     }
     if ticketed_slot.pk not in locked or already_slot.pk not in locked:
@@ -443,6 +468,8 @@ def swap_slot_provenance(
 
     voucher = ticketed_slot.voucher
     when = now()
+    new_tag = _voucher_tag(already_slot.group)
+    new_comment = _voucher_comment(already_slot)
 
     ticketed_slot.voucher = None
     ticketed_slot.decision = DirectedGroupSlot.DECISION_ALREADY_TICKETED
@@ -459,6 +486,20 @@ def swap_slot_provenance(
     already_slot.save(
         update_fields=["voucher", "decision", "decided_at", "decided_by"]
     )
+
+    if voucher.tag != new_tag or voucher.comment != new_comment:
+        voucher.tag = new_tag
+        voucher.comment = new_comment
+        voucher.save(update_fields=["tag", "comment"])
+        voucher.log_action(
+            "pretix.voucher.changed",
+            {
+                "tag": new_tag,
+                "comment": new_comment,
+                "source": "directed-group-provenance-swap",
+                "directed_group_slot": already_slot.pk,
+            },
+        )
 
     return ticketed_slot, already_slot
 

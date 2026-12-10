@@ -83,7 +83,7 @@ def test_submit_allow_creates_voucher(mock_status, env):
 
     assert slot.decision == ""
     assert slot.voucher_id is not None
-    assert slot.voucher.tag == "directed-group"
+    assert slot.voucher.tag == "Theme camps | Camp Foo"
     assert slot.voucher.item_id == env["item"].pk
     assert slot.voucher.block_quota is True
     assert get_slot_display_status(slot) == "voucher_sent"
