@@ -97,6 +97,9 @@ class WaitingListQuerySetMixin:
         ).select_related('item', 'variation', 'voucher').prefetch_related(
             'item__quotas', 'variation__quotas'
         )
+        # Sideburn: lottery group codes on the admin list (SID-169).
+        if hasattr(WaitingListEntry, 'lottery_group_membership'):
+            qs = qs.select_related('lottery_group_membership__group')
 
         s = self.request_data.get("status", "")
         if s == 's':

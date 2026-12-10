@@ -180,6 +180,26 @@ def test_lottery_gives_group_members_consecutive_positions(client, admin_lottery
 
 
 @pytest.mark.django_db
+def test_waitinglist_admin_shows_group_code(client, admin_lottery_env):
+    # SID-169: control waiting list lists lottery group codes.
+    client.login(email="dummy@dummy.dummy", password="dummy")
+    event = admin_lottery_env["event"]
+    item1 = admin_lottery_env["item1"]
+    group = make_group(event, item1, GROUP_EMAILS)
+
+    response = client.get("/control/event/dummy/dummy/waitinglist/?item=%d" % item1.pk)
+    html = response.content.decode()
+    by_email = {e.email: e for e in response.context["entries"]}
+
+    assert "Group</th>" in html
+    assert html.count(group.code) >= len(GROUP_EMAILS)
+    for email in GROUP_EMAILS:
+        assert get_group(by_email[email]) == group
+    for email in set(WAITING_EMAILS) - set(GROUP_EMAILS):
+        assert get_group(by_email[email]) is None
+
+
+@pytest.mark.django_db
 def test_lottery_csv_shows_group_code(client, admin_lottery_env):
     client.login(email="dummy@dummy.dummy", password="dummy")
     event = admin_lottery_env["event"]

@@ -172,6 +172,8 @@
                     <th>{% trans "Phone number" %}</th>
                     {% endif %}
                     <th>{% trans "Product" %}</th>
+                    {# Sideburn: lottery group code (SID-169). #}
+                    <th>{% trans "Group" %}</th>
                     {% if request.event.has_subevents %}
                         <th>{% trans "Date" context "subevent" %}</th>
                     {% endif %}
@@ -212,6 +214,12 @@
                             {{ e.item }}
                             {% if e.variation %}
                                 – {{ e.variation }}
+                            {% endif %}
+                        </td>
+                        {# Sideburn: lottery group code (SID-169). #}
+                        <td>
+                            {% if e.lottery_group_membership %}
+                                {{ e.lottery_group_membership.group.code }}
                             {% endif %}
                         </td>
                         {% if request.event.has_subevents %}
