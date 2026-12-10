@@ -2,7 +2,12 @@
 {% load i18n %}
 {% load icon %}
 {% load eventurl %}
+{% load static %}
 {% block title %}{% trans "Directed groups" %}{% endblock %}
+{% block custom_header %}
+    {{ block.super }}
+    <link rel="stylesheet" type="text/css" href="{% static "pretix_sideburn_core/css/directed_groups_list.css" %}">
+{% endblock %}
 {% block content %}
     <h2>
         {% icon "users" %}

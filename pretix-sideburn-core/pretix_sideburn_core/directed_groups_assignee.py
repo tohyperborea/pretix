@@ -19,32 +19,10 @@ from .directed_group_services import (
     find_ticketed_sibling_for_claim, swap_eligible_pairs_for_event,
     swap_slot_provenance,
 )
-from .directed_group_status import get_slot_display_status
+from .directed_group_status import (
+    SLOT_STATUS_LABEL_CLASS, SLOT_STATUS_LABELS, get_slot_display_status,
+)
 from .models import DirectedGroupSlot
-
-SLOT_STATUS_LABELS = {
-    "empty": _("Empty"),
-    "no_account": _("No account"),
-    "already_ticketed": _("Already ticketed"),
-    "denied": _("Denied"),
-    "approval_pending": _("Pending approval"),
-    "ticket_purchased": _("Ticket purchased"),
-    "ticket_canceled": _("Ticket canceled"),
-    "voucher_expired": _("Voucher expired"),
-    "voucher_sent": _("Voucher sent"),
-}
-
-SLOT_STATUS_LABEL_CLASS = {
-    "empty": "label-default",
-    "ticket_purchased": "label-success",
-    "already_ticketed": "label-info",
-    "approval_pending": "label-warning",
-    "voucher_sent": "label-warning",
-    "no_account": "label-warning",
-    "voucher_expired": "label-warning",
-    "denied": "label-danger",
-    "ticket_canceled": "label-danger",
-}
 
 
 def _assignee_page_url(request):
@@ -64,11 +42,7 @@ def _claimable_already_pks(event, customer) -> dict[int, DirectedGroupSlot]:
 
 
 class DirectedGroupAssigneeListView(EventViewMixin, CustomerRequiredMixin, TemplateView):
-    """
-    EventViewMixin must win over TemplateView's URL kwargs: on the main domain
-    the path includes ``event``/``organizer`` slug strings that would otherwise
-    shadow the Event object and break pretixpresale/event/base.html.
-    """
+    """EventViewMixin so URL event/organizer slugs don't shadow request.event."""
 
     template_name = "pretix_sideburn_core/directed_groups_assignee/list.html"
 
