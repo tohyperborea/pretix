@@ -36,7 +36,7 @@ from pretix.base.models import (
     CartPosition, Event, Item, Order, OrderPosition, Organizer,
 )
 from pretix.base.services.memberships import (
-    membership_validity, validate_memberships_in_order,
+    create_membership, membership_validity, validate_memberships_in_order,
 )
 from pretix.base.services.orders import (
     OrderError, _create_order, _perform_order,
@@ -64,7 +64,10 @@ def event():
 
 @pytest.fixture
 def customer(event):
-    return event.organizer.customers.create(email="john@example.org")
+    return event.organizer.customers.create(
+        email="john@example.org",
+        name_parts={'_scheme': 'given_family', 'given_name': 'John', 'family_name': 'Doe'},
+    )
 
 
 @pytest.fixture
@@ -822,3 +825,134 @@ def test_grant_when_paid_and_changed(event, customer, granting_ticket):
     assert m.membership_type == granting_ticket.grant_membership_type
     assert m.date_start == datetime(2021, 4, 27, 10, 0, 0, 0, tzinfo=TZ)
     assert m.date_end == datetime(2021, 4, 28, 10, 0, 0, 0, tzinfo=TZ)
+
+
+@pytest.mark.django_db
+def test_grant_non_admission_uses_customer_name(event, customer, membership_type):
+    assert not membership_type.transferable
+    item = Item.objects.create(
+        event=event,
+        name='Membership application',
+        default_price=Decimal('23.00'),
+        admission=False,
+        personalized=False,
+        grant_membership_type=membership_type,
+    )
+    order = Order.objects.create(
+        status=Order.STATUS_PAID,
+        event=event,
+        email='dummy@example.org',
+        datetime=now(),
+        expires=now() + timedelta(days=10),
+        total=Decimal('23.00'),
+        sales_channel=event.organizer.sales_channels.get(identifier='web'),
+        customer=customer,
+    )
+    position = OrderPosition.objects.create(
+        order=order,
+        item=item,
+        variation=None,
+        price=Decimal('23.00'),
+        attendee_name_parts={},
+    )
+
+    create_membership(customer, position)
+
+    m = customer.memberships.get()
+    assert m.granted_in == position
+    assert m.attendee_name_parts == customer.name_parts
+
+
+@pytest.mark.django_db
+def test_grant_keeps_position_attendee_name(event, customer, granting_ticket):
+    order = Order.objects.create(
+        status=Order.STATUS_PAID,
+        event=event,
+        email='dummy@example.org',
+        datetime=now(),
+        expires=now() + timedelta(days=10),
+        total=Decimal('23.00'),
+        sales_channel=event.organizer.sales_channels.get(identifier='web'),
+        customer=customer,
+    )
+    position_name = {'_scheme': 'given_family', 'given_name': 'Pat', 'family_name': 'Attendee'}
+    position = OrderPosition.objects.create(
+        order=order,
+        item=granting_ticket,
+        variation=None,
+        price=Decimal('23.00'),
+        attendee_name_parts=position_name,
+    )
+
+    create_membership(customer, position)
+
+    m = customer.memberships.get()
+    assert m.attendee_name_parts == position_name
+
+
+def _item_update_form_data(item, **overrides):
+    data = {
+        'name_0': str(item.name),
+        'default_price': str(item.default_price),
+        'active': True,
+        'all_sales_channels': True,
+        'allow_cancel': True,
+        'allow_waitinglist': True,
+        'available_from_mode': item.available_from_mode,
+        'available_until_mode': item.available_until_mode,
+        'hidden_if_item_available_mode': item.hidden_if_item_available_mode,
+        'validity_dynamic_start_choice': item.validity_dynamic_start_choice,
+        'grant_membership_duration_like_event': True,
+        'grant_membership_duration_days': 0,
+        'grant_membership_duration_months': 0,
+    }
+    if item.admission:
+        data['admission'] = True
+    if item.personalized:
+        data['personalized'] = True
+    data.update(overrides)
+    return data
+
+
+@pytest.mark.django_db
+def test_item_form_allows_non_admission_non_transferable_grant(event, membership_type):
+    from pretix.control.forms.item import ItemUpdateForm
+
+    assert not membership_type.transferable
+    item = Item.objects.create(
+        event=event,
+        name='Membership application',
+        default_price=Decimal('23.00'),
+        admission=False,
+        personalized=False,
+    )
+    form = ItemUpdateForm(
+        event=event,
+        instance=item,
+        data=_item_update_form_data(item, grant_membership_type=membership_type.pk),
+    )
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data['grant_membership_type'] == membership_type
+    assert not form.cleaned_data['admission']
+    assert not form.cleaned_data['personalized']
+
+
+@pytest.mark.django_db
+def test_item_form_still_requires_personalized_admission_grant(event, membership_type):
+    from pretix.control.forms.item import ItemUpdateForm
+
+    assert not membership_type.transferable
+    item = Item.objects.create(
+        event=event,
+        name='Full pass',
+        default_price=Decimal('23.00'),
+        admission=True,
+        personalized=False,
+    )
+    form = ItemUpdateForm(
+        event=event,
+        instance=item,
+        data=_item_update_form_data(item, grant_membership_type=membership_type.pk),
+    )
+    assert not form.is_valid()
+    assert 'personalized' in form.errors
