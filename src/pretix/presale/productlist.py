@@ -37,6 +37,7 @@ from pretix.base.models.items import (
 )
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.timemachine import time_machine_now
+from pretix.presale.pricing import apply_customer_price
 from pretix.presale.signals import item_description
 
 
@@ -301,7 +302,6 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
             )
 
             original_price = item_price_override.get(item.pk, item.default_price)
-            customer_price = customer_price_for(item, None, subevent) if customer_price_for is not None else None
             voucher_reduced = False
             if voucher:
                 price = voucher.calculate_price(original_price)
@@ -311,15 +311,14 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 price = original_price
                 include_bundled = True
 
-            if customer_price is not None:
-                price = min(price, customer_price)
+            price, hide_comparison_price = apply_customer_price(customer_price_for, item, None, subevent, price, voucher_reduced)
             item.display_price = item.tax(price, currency=event.currency, include_bundled=include_bundled)
             if item.free_price and item.free_price_suggestion is not None and not voucher_reduced:
                 item.suggested_price = item.tax(max(price, item.free_price_suggestion), currency=event.currency, include_bundled=include_bundled)
             else:
                 item.suggested_price = item.display_price
 
-            if customer_price is not None:
+            if hide_comparison_price:
                 item.original_price = None
             elif price != original_price:
                 item.original_price = item.tax(original_price, currency=event.currency, include_bundled=True)
@@ -360,7 +359,6 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 )
 
                 original_price = var_price_override.get(var.pk, var.price)
-                customer_price = customer_price_for(item, var, subevent) if customer_price_for is not None else None
                 voucher_reduced = False
                 if voucher:
                     price = voucher.calculate_price(original_price)
@@ -370,9 +368,8 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                     price = original_price
                     include_bundled = True
 
-                if customer_price is not None:
-                    price = min(price, customer_price) if voucher_reduced else customer_price
-                    suppress_comparison_price = True
+                price, hide_comparison_price = apply_customer_price(customer_price_for, item, var, subevent, price, voucher_reduced)
+                suppress_comparison_price = suppress_comparison_price or hide_comparison_price
                 var.display_price = var.tax(price, currency=event.currency, include_bundled=include_bundled)
 
                 if item.free_price and var.free_price_suggestion is not None and not voucher_reduced:
@@ -384,7 +381,7 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 else:
                     var.suggested_price = var.display_price
 
-                if customer_price is not None:
+                if hide_comparison_price:
                     var.original_price = None
                 elif price != original_price:
                     var.original_price = var.tax(original_price, currency=event.currency, include_bundled=True)

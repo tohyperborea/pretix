@@ -7,6 +7,7 @@ from pretix.base.decimal import round_decimal
 from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import CartManager
 from pretix.base.services.pricing import get_listed_price
+from pretix.base.signals import CustomerPriceOffer
 from pretix.presale.views import cached_invoice_address
 
 
@@ -89,4 +90,5 @@ def get_customer_product_price(event, customer, item, variation, subevent, liste
         return None
     if listed_price is None:
         listed_price = get_listed_price(item, variation, subevent)
-    return round_decimal(listed_price * (1 - percent / Decimal(100)), event.currency)
+    price = round_decimal(listed_price * (1 - percent / Decimal(100)), event.currency)
+    return CustomerPriceOffer(price, hide_comparison_price=True)

@@ -34,7 +34,8 @@
 
 import logging
 import warnings
-from typing import Any, Callable, Generic, List, Tuple, TypeVar
+from decimal import Decimal
+from typing import Any, Callable, Generic, List, NamedTuple, Tuple, TypeVar
 
 import django.dispatch
 from django.apps import apps
@@ -675,6 +676,12 @@ You are responsible for saving any changes to the database.
 As with all event-plugin signals, the ``sender`` keyword argument will contain the event.
 """
 
+
+class CustomerPriceOffer(NamedTuple):
+    price: Decimal
+    hide_comparison_price: bool = False
+
+
 customer_pricing = EventPluginSignal()
 """
 Return a (customer, price callback) pair or None. The sender is the event.
@@ -682,9 +689,10 @@ Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted ca
 
 The callback takes ``item``, ``variation``, ``subevent``, and optionally
 ``listed_price`` as positional arguments. For cart lines it also receives
-``position`` and ``bundled_positions`` as keywords. Return a replacement
-listed price or None for each line. The first valid receiver response
-supplies the callback for all lines.
+``position`` and ``bundled_positions`` as keywords. Return a
+``CustomerPriceOffer`` or None for each line. Its ``hide_comparison_price``
+flag controls storefront display. The first valid receiver response supplies
+the callback for all lines.
 """
 
 

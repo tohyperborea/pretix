@@ -3370,12 +3370,12 @@ class CartPosition(AbstractPosition):
 
         effective_price = self.price_after_voucher
         if customer_price_for is not None:
-            customer_price = customer_price_for(
+            offer = customer_price_for(
                 self.item, self.variation, self.subevent, self.listed_price,
                 position=self, bundled_positions=bundled_positions,
             )
-            if customer_price is not None:
-                effective_price = min(effective_price, customer_price)
+            if offer is not None:
+                effective_price = min(effective_price, offer.price)
         line_price = get_line_price(
             price_after_voucher=effective_price,
             custom_price_input=self.custom_price_input,
