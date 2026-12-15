@@ -10,6 +10,19 @@
             Customers known from past attendance or added manually.
         {% endblocktrans %}
     </p>
+    {% if "organizer.customers:write" in request.orgapermset %}
+        <div class="btn-toolbar" role="toolbar" style="margin-bottom: 15px;">
+            <a href="{% url "plugins:pretix_sideburn_core:allowlist.add" organizer=request.organizer.slug %}"
+               class="btn btn-primary"><i class="fa fa-plus"></i> {% trans "Add to allowlist" %}</a>
+            <form action="{% url "plugins:pretix_sideburn_core:allowlist.sync" organizer=request.organizer.slug %}"
+                  method="post" style="display: inline-block; margin-left: 5px;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-default">
+                    <i class="fa fa-refresh"></i> {% trans "Sync from past attendance" %}
+                </button>
+            </form>
+        </div>
+    {% endif %}
     {% if entries|length == 0 and not filter_form.filtered %}
         <div class="empty-collection">
             <p>
@@ -17,10 +30,6 @@
                     No customers are on the allowlist yet.
                 {% endblocktrans %}
             </p>
-            {% if "organizer.customers:write" in request.orgapermset %}
-                <a href="{% url "plugins:pretix_sideburn_core:allowlist.add" organizer=request.organizer.slug %}"
-                   class="btn btn-primary btn-lg"><i class="fa fa-plus"></i> {% trans "Add to allowlist" %}</a>
-            {% endif %}
         </div>
     {% else %}
         <div class="panel panel-default">
@@ -41,12 +50,6 @@
                 </div>
             </form>
         </div>
-        {% if "organizer.customers:write" in request.orgapermset %}
-            <p>
-                <a href="{% url "plugins:pretix_sideburn_core:allowlist.add" organizer=request.organizer.slug %}"
-                   class="btn btn-default"><i class="fa fa-plus"></i> {% trans "Add to allowlist" %}</a>
-            </p>
-        {% endif %}
         <div class="table-responsive">
             <table class="table table-condensed table-hover">
                 <thead>

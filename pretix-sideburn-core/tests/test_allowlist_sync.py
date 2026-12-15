@@ -12,9 +12,12 @@ from django.core.management import call_command
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 
+from django.core.cache import cache
+
 from pretix.base.models import Event, Item, Order, OrderPosition, Organizer
 from pretix_sideburn_core.allowlist_sync import sync_event_allowlist
 from pretix_sideburn_core.models import CustomerAllowlistEntry
+from pretix_sideburn_core.signals import sync_allowlists_quarterly
 
 
 @pytest.fixture
@@ -241,3 +244,12 @@ def test_backfill_command_dry_run(multi_event_attendance):
 
     assert sync_event_allowlist(multi_event_attendance["event"], dry_run=True) == 1
     assert CustomerAllowlistEntry.objects.count() == 0
+
+
+@pytest.mark.django_db
+@scopes_disabled()
+def test_quarterly_periodic_sync(multi_event_attendance):
+    cache.clear()
+    assert CustomerAllowlistEntry.objects.count() == 0
+    sync_allowlists_quarterly(None)
+    assert CustomerAllowlistEntry.objects.count() == 2

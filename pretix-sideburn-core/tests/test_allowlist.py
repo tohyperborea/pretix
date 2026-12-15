@@ -4,12 +4,15 @@ Organizer customer allowlist: list, search, manual add/remove, uniqueness.
 Run from the monorepo:
     cd src && pytest ../pretix-sideburn-core/tests/test_allowlist.py -v
 """
+from datetime import timedelta
+from decimal import Decimal
+
 import pytest
 from django.db import IntegrityError
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 
-from pretix.base.models import Event, Organizer, Team, User
+from pretix.base.models import Event, Item, Order, OrderPosition, Organizer, Team, User
 from pretix_sideburn_core.models import CustomerAllowlistEntry
 
 
@@ -226,4 +229,68 @@ def test_allowlist_denylist_permission_alone_is_not_enough(client, env):
         "/control/organizer/dummy/sideburn-core/allowlist/customers/select2/",
         {"query": "john"},
     )
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_allowlist_list_shows_sync_button(client, env):
+    client.login(email="dummy@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/allowlist/")
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "/sideburn-core/allowlist/sync/" in content
+    assert "Sync from past attendance" in content
+
+
+@pytest.mark.django_db
+def test_allowlist_manual_sync(client, env):
+    with scopes_disabled():
+        past = now() - timedelta(days=7)
+        event = Event.objects.get(slug="dummy")
+        event.date_from = past - timedelta(days=3)
+        event.date_to = past
+        event.save()
+        admission = Item.objects.create(
+            event=event, name="Admission", default_price=100, admission=True, active=True
+        )
+        channel = env["organizer"].sales_channels.get(identifier="web")
+        order = Order.objects.create(
+            event=event,
+            customer=env["customer"],
+            email=env["customer"].email,
+            status=Order.STATUS_PAID,
+            total=Decimal("100.00"),
+            datetime=now(),
+            expires=now() + timedelta(days=10),
+            sales_channel=channel,
+        )
+        OrderPosition.objects.create(
+            order=order, item=admission, price=Decimal("100.00")
+        )
+        assert CustomerAllowlistEntry.objects.count() == 0
+
+    client.login(email="dummy@dummy.dummy", password="dummy")
+    resp = client.post("/control/organizer/dummy/sideburn-core/allowlist/sync/")
+    assert resp.status_code == 302
+    assert resp["Location"].endswith("/sideburn-core/allowlist/")
+    with scopes_disabled():
+        assert CustomerAllowlistEntry.objects.filter(customer=env["customer"]).count() == 1
+
+
+@pytest.mark.django_db
+def test_allowlist_sync_requires_write_permission(client, env):
+    with scopes_disabled():
+        read_only = User.objects.create_user("readonly@dummy.dummy", "dummy")
+        Team.objects.create(
+            organizer=env["organizer"],
+            name="Read only",
+            all_organizer_permissions=False,
+            limit_organizer_permissions={"organizer.customers:read": True},
+        ).members.add(read_only)
+
+    client.login(email="readonly@dummy.dummy", password="dummy")
+    resp = client.get("/control/organizer/dummy/sideburn-core/allowlist/")
+    assert resp.status_code == 200
+    assert "/sideburn-core/allowlist/sync/" not in resp.content.decode()
+    resp = client.post("/control/organizer/dummy/sideburn-core/allowlist/sync/")
     assert resp.status_code == 403

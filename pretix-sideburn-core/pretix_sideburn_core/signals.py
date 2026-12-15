@@ -7,21 +7,24 @@ from django.shortcuts import redirect
 from django.template.loader import get_template
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext_lazy as _, gettext_noop
+from django_scopes import scopes_disabled
 from i18nfield.strings import LazyI18nString
 
 from pretix.base.models import Order
 from pretix.base.settings import settings_hierarkey
 from pretix.base.signals import (
-    event_copy_data, item_copy_data, waiting_list_send_voucher,
+    event_copy_data, item_copy_data, periodic_task, waiting_list_send_voucher,
     waitinglist_entry_validate,
 )
 from pretix.control.signals import item_forms, nav_event, nav_organizer, waitinglist_index_html
+from pretix.helpers.periodic import minimum_interval
 from pretix.multidomain.urlreverse import eventreverse
 from pretix.presale.signals import (
     customer_order_actions, front_page_bottom, process_request,
     waitinglist_form_class,
 )
 
+from .allowlist_sync import sync_allowlists
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
@@ -42,6 +45,14 @@ settings_hierarkey.add_default(
 # Core's header shows this Sideburn string (fragment_login_status.html); listing it here keeps
 # makemessages from dropping its French translation from this plugin's catalog.
 gettext_noop("My Orders")
+
+
+@receiver(periodic_task, dispatch_uid="sideburn_core_sync_allowlists_quarterly")
+@minimum_interval(minutes_after_success=90 * 24 * 60, minutes_running_timeout=120)
+def sync_allowlists_quarterly(sender, **kwargs):
+    """Backfill allowlist rows from ended events (~quarterly via runperiodic)."""
+    with scopes_disabled():
+        sync_allowlists()
 
 
 @receiver(event_copy_data, dispatch_uid="sideburn_core_copy_membership_discount_rules")

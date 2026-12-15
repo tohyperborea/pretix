@@ -2,10 +2,11 @@ from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.functional import cached_property
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
+from django.views import View
 from django.views.generic import CreateView, ListView
 from django_scopes.forms import SafeModelChoiceField
 
@@ -19,6 +20,7 @@ from pretix.control.views import PaginationMixin
 from pretix.control.views.organizer import OrganizerDetailViewMixin
 from pretix.helpers.compat import CompatDeleteView
 
+from .allowlist_sync import sync_allowlists
 from .denylist import customer_select2_response, customer_select_label
 from .models import CustomerAllowlistEntry
 
@@ -117,6 +119,36 @@ class AllowlistListView(
     @cached_property
     def filter_form(self):
         return AllowlistFilterForm(data=self.request.GET, request=self.request)
+
+
+class AllowlistSyncView(
+    OrganizerDetailViewMixin, OrganizerPermissionRequiredMixin, View
+):
+    """POST-only: run allowlist sync for this organizer's ended plugin events."""
+
+    permission = "organizer.customers:write"
+
+    def post(self, request, *args, **kwargs):
+        created = sync_allowlists(organizer=request.organizer)
+        request.organizer.log_action(
+            "pretix_sideburn_core.allowlist.synced",
+            user=request.user,
+            data={"created": created},
+        )
+        messages.success(
+            request,
+            ngettext(
+                "Created {count} allowlist entry from past attendance.",
+                "Created {count} allowlist entries from past attendance.",
+                created,
+            ).format(count=created),
+        )
+        return redirect(
+            reverse(
+                "plugins:pretix_sideburn_core:allowlist",
+                kwargs={"organizer": request.organizer.slug},
+            )
+        )
 
 
 class AllowlistAddView(
