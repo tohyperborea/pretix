@@ -2,12 +2,19 @@
 {# Shared approve/reject confirmation; opened by directed_groups_list.js #}
 <div class="modal fade" id="dgm-decision-modal" tabindex="-1" role="dialog"
      aria-labelledby="dgm-decision-modal-title"
+     data-event-name="{{ request.event.name }}"
      data-title-approve="{% trans "Approve assignment" %}"
      data-title-reject="{% trans "Reject assignment" %}"
-     data-message-approve="{% trans "Approve the assignment for “{name}”?" %}"
-     data-message-reject="{% trans "Reject the assignment for “{name}”?" %}"
+     data-title-approve-bulk="{% trans "Approve assignments" %}"
+     data-title-reject-bulk="{% trans "Reject assignments" %}"
+     data-message-approve="{% trans "Approve {account} for {group}?" %}"
+     data-message-reject="{% trans "Reject {account} for {group}?" %}"
      data-message-approve-fallback="{% trans "Approve this assignment?" %}"
-     data-message-reject-fallback="{% trans "Reject this assignment?" %}">
+     data-message-reject-fallback="{% trans "Reject this assignment?" %}"
+     data-message-approve-bulk-one="{% trans "Approve {count} user for {event}?" %}"
+     data-message-approve-bulk="{% trans "Approve {count} users for {event}?" %}"
+     data-message-reject-bulk-one="{% trans "Reject {count} user for {event}?" %}"
+     data-message-reject-bulk="{% trans "Reject {count} users for {event}?" %}">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">

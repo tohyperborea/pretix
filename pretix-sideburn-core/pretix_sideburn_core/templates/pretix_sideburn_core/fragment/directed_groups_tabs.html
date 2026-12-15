@@ -1,0 +1,16 @@
+{% load i18n %}
+<ul class="nav nav-tabs" style="margin-bottom: 15px;">
+    <li role="presentation" {% if active_tab == "groups" %}class="active"{% endif %}>
+        <a href="{% url "plugins:pretix_sideburn_core:directed_groups" organizer=request.event.organizer.slug event=request.event.slug %}">
+            {% trans "Groups" %}
+        </a>
+    </li>
+    <li role="presentation" {% if active_tab == "approvals" %}class="active"{% endif %}>
+        <a href="{% url "plugins:pretix_sideburn_core:directed_groups.approvals" organizer=request.event.organizer.slug event=request.event.slug %}">
+            {% trans "Approvals" %}
+            {% if pending_approval_count %}
+                <span class="badge">{{ pending_approval_count }}</span>
+            {% endif %}
+        </a>
+    </li>
+</ul>

@@ -107,22 +107,47 @@ $(function () {
 
     var $decisionModal = $("#dgm-decision-modal");
     var decisionFormId = null;
+    var decisionPrepare = null;
 
-    function decisionCopy(decision, name) {
+    function decisionCopy(decision, opts) {
+        opts = opts || {};
         var isApprove = decision === "approve";
-        var title = $decisionModal.attr(
-            isApprove ? "data-title-approve" : "data-title-reject"
-        ) || (isApprove ? "Approve assignment" : "Reject assignment");
+        var account = opts.account || "";
+        var group = opts.group || "";
+        var count = opts.count || 0;
+        var title;
         var message;
-        if (name) {
-            var tmpl = $decisionModal.attr(
-                isApprove ? "data-message-approve" : "data-message-reject"
-            ) || "";
-            message = tmpl.replace("{name}", name);
+        if (count) {
+            title = $decisionModal.attr(
+                isApprove ? "data-title-approve-bulk" : "data-title-reject-bulk"
+            ) || (isApprove ? "Approve assignments" : "Reject assignments");
+            var eventName = $decisionModal.attr("data-event-name") || "";
+            var bulkAttr = count === 1
+                ? (isApprove ? "data-message-approve-bulk-one" : "data-message-reject-bulk-one")
+                : (isApprove ? "data-message-approve-bulk" : "data-message-reject-bulk");
+            var bulkFallback = count === 1
+                ? (isApprove ? "Approve {count} user for {event}?" : "Reject {count} user for {event}?")
+                : (isApprove ? "Approve {count} users for {event}?" : "Reject {count} users for {event}?");
+            var bulkTmpl = $decisionModal.attr(bulkAttr) || bulkFallback;
+            message = bulkTmpl
+                .replace("{count}", String(count))
+                .replace("{event}", eventName);
         } else {
-            message = $decisionModal.attr(
-                isApprove ? "data-message-approve-fallback" : "data-message-reject-fallback"
-            ) || (isApprove ? "Approve this assignment?" : "Reject this assignment?");
+            title = $decisionModal.attr(
+                isApprove ? "data-title-approve" : "data-title-reject"
+            ) || (isApprove ? "Approve assignment" : "Reject assignment");
+            if (account || group) {
+                var tmpl = $decisionModal.attr(
+                    isApprove ? "data-message-approve" : "data-message-reject"
+                ) || (isApprove ? "Approve {account} for {group}?" : "Reject {account} for {group}?");
+                message = tmpl
+                    .replace("{account}", account)
+                    .replace("{group}", group);
+            } else {
+                message = $decisionModal.attr(
+                    isApprove ? "data-message-approve-fallback" : "data-message-reject-fallback"
+                ) || (isApprove ? "Approve this assignment?" : "Reject this assignment?");
+            }
         }
         return {
             title: title,
@@ -131,23 +156,18 @@ $(function () {
         };
     }
 
-    $(document).on("click", "button[data-dgm-decision]", function (e) {
-        e.preventDefault();
-        var decision = $(this).attr("data-dgm-decision");
-        var formId = $(this).attr("data-dgm-form");
-        var name = $(this).attr("data-dgm-name") || "";
-        if (!formId || (decision !== "approve" && decision !== "reject")) {
-            return;
-        }
+    function openDecisionModal(decision, formId, copy, prepare) {
         if (!$decisionModal.length) {
-            if (window.confirm(decisionCopy(decision, name).message)) {
+            if (window.confirm(copy.message)) {
+                if (typeof prepare === "function") {
+                    prepare();
+                }
                 document.getElementById(formId).submit();
             }
             return;
         }
-
-        var copy = decisionCopy(decision, name);
         decisionFormId = formId;
+        decisionPrepare = prepare || null;
         $decisionModal.find("#dgm-decision-modal-title").text(copy.title);
         $decisionModal.find(".dgm-decision-modal-message").text(copy.message);
         $decisionModal.find(".dgm-decision-modal-icon")
@@ -159,13 +179,77 @@ $(function () {
         $decisionModal.find(".dgm-decision-confirm").addClass("hidden");
         $decisionModal.find(".dgm-decision-confirm-" + decision).removeClass("hidden");
         $decisionModal.modal("show");
+    }
+
+    $(document).on("click", "button[data-dgm-decision]", function (e) {
+        e.preventDefault();
+        var decision = $(this).attr("data-dgm-decision");
+        var formId = $(this).attr("data-dgm-form");
+        var account = $(this).attr("data-dgm-account") || "";
+        var group = $(this).attr("data-dgm-group") || "";
+        if (!formId || (decision !== "approve" && decision !== "reject")) {
+            return;
+        }
+        openDecisionModal(decision, formId, decisionCopy(decision, {
+            account: account,
+            group: group,
+        }));
     });
+
+    function updateBulkToolbar() {
+        var $checks = $(".dgm-slot-check");
+        if (!$checks.length) {
+            return;
+        }
+        var checked = $checks.filter(":checked").length;
+        var total = $checks.length;
+        $("[data-dgm-bulk-decision]").prop("disabled", checked === 0);
+        var $selectAll = $("#dgm-select-all");
+        if ($selectAll.length) {
+            $selectAll.prop("checked", total > 0 && checked === total);
+            $selectAll.prop("indeterminate", checked > 0 && checked < total);
+        }
+    }
+
+    $(document).on("change", "#dgm-select-all", function () {
+        $(".dgm-slot-check").prop("checked", this.checked);
+        updateBulkToolbar();
+    });
+
+    $(document).on("change", ".dgm-slot-check", function () {
+        updateBulkToolbar();
+    });
+
+    $(document).on("click", "button[data-dgm-bulk-decision]", function (e) {
+        e.preventDefault();
+        var decision = $(this).attr("data-dgm-bulk-decision");
+        var formId = $(this).attr("data-dgm-form");
+        var count = $(".dgm-slot-check:checked").length;
+        if (!formId || !count || (decision !== "approve" && decision !== "reject")) {
+            return;
+        }
+        openDecisionModal(
+            decision,
+            formId,
+            decisionCopy(decision, {count: count}),
+            function () {
+                $("#dgm-bulk-action").val(decision);
+            }
+        );
+    });
+
+    updateBulkToolbar();
 
     $decisionModal.on("click", ".dgm-decision-confirm", function (e) {
         e.preventDefault();
         var form = decisionFormId ? document.getElementById(decisionFormId) : null;
+        var prepare = decisionPrepare;
         decisionFormId = null;
+        decisionPrepare = null;
         $decisionModal.modal("hide");
+        if (typeof prepare === "function") {
+            prepare();
+        }
         if (form) {
             form.submit();
         }
@@ -173,6 +257,7 @@ $(function () {
 
     $decisionModal.on("hidden.bs.modal", function () {
         decisionFormId = null;
+        decisionPrepare = null;
     });
 
     $(document).on("click", "[data-dgm-slot-edit-toggle]", function (e) {
