@@ -73,12 +73,16 @@ def create_membership(customer: Customer, position: OrderPosition):
 
     date_start, date_end = membership_validity(item, position.subevent, position.order.event)
 
+    # Sideburn: non-admission grant products do not collect attendee data; name the
+    # membership after the purchasing customer so non-transferable types stay usable.
+    attendee_name_parts = position.attendee_name_parts or customer.name_parts
+
     customer.memberships.create(
         membership_type=position.item.grant_membership_type,
         granted_in=position,
         date_start=date_start,
         date_end=date_end,
-        attendee_name_parts=position.attendee_name_parts,
+        attendee_name_parts=attendee_name_parts,
         testmode=position.order.testmode,
     )
 

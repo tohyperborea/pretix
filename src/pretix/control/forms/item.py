@@ -864,9 +864,15 @@ class ItemUpdateForm(I18nModelForm):
             d['personalized'] = False
 
         if d.get('grant_membership_type'):
-            if not d['grant_membership_type'].transferable and not d['personalized']:
+            # Sideburn: non-admission products may grant non-transferable memberships;
+            # create_membership fills attendee_name_parts from the customer account.
+            if (
+                d.get('admission')
+                and not d['grant_membership_type'].transferable
+                and not d['personalized']
+            ):
                 self.add_error(
-                    'personalized' if d.get('admission') else 'admission',
+                    'personalized',
                     _("Your product grants a non-transferable membership and should therefore be a personalized "
                       "admission ticket. Otherwise customers might not be able to use the membership later. If you "
                       "want the membership to be non-personalized, set the membership type to be transferable.")
