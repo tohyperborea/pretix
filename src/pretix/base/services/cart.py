@@ -68,7 +68,7 @@ from pretix.base.services.checkin import _save_answers
 from pretix.base.services.locking import LockTimeoutException, lock_objects
 from pretix.base.services.pricing import (
     apply_discounts, apply_rounding, get_line_price, get_listed_price,
-    get_price, is_included_for_free,
+    get_price, get_pricing_customer, is_included_for_free,
 )
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask
@@ -1540,10 +1540,7 @@ class CartManager:
         diff = Decimal('0.00')
         if not positions:
             return diff
-        checkout_session = CheckoutSession.objects.filter(
-            event=self.event, cart_id=self.cart_id, session_data__hosted_shop=True,
-        ).select_related('customer').first()
-        pricing_customer = checkout_session.customer if checkout_session else None
+        pricing_customer = get_pricing_customer(self.event, cart_id=self.cart_id)
         for cp in positions:
             if cp.listed_price is None:
                 # migration from old system? also used in unit tests

@@ -3,6 +3,29 @@ from decimal import Decimal
 from django.db.models import Max
 
 from pretix.base.decimal import round_decimal
+from pretix.base.models.orders import CheckoutSession
+
+
+def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
+    if request is None:
+        session = CheckoutSession.objects.filter(
+            event=sender, cart_id=cart_id, session_data__hosted_shop=True,
+        ).select_related("customer").first()
+        return session.customer if session else None
+
+    customer = request.customer
+    namespaced = request.resolver_match and request.resolver_match.kwargs.get("cart_namespace")
+    if namespaced or request.GET.get("iframe") == "1" or customer.organizer_id != sender.organizer_id:
+        return None
+    if cart_id:
+        session, _ = CheckoutSession.objects.get_or_create(
+            event=sender, cart_id=cart_id,
+            defaults={"sales_channel": request.sales_channel, "testmode": sender.testmode},
+        )
+        session.customer = customer
+        session.session_data["hosted_shop"] = True
+        session.save(update_fields=["customer", "session_data"])
+    return customer
 
 
 def equity_products(products):

@@ -94,7 +94,7 @@ from pretix.base.services.memberships import (
     create_membership, validate_memberships_in_order,
 )
 from pretix.base.services.pricing import (
-    apply_discounts, apply_rounding, get_listed_price, get_price,
+    apply_discounts, apply_rounding, get_listed_price, get_price, get_pricing_customer,
 )
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask, ProfiledTask
@@ -1272,10 +1272,9 @@ def _perform_order(event: Event, payment_requests: List[dict], position_ids: Lis
             raise OrderError(error_messages['internal'])
         try:
             pricing_customer = None
-            if customer and cart_id and all(p.cart_id == cart_id for p in positions) and CheckoutSession.objects.filter(
-                event=event, cart_id=cart_id, customer=customer, session_data__hosted_shop=True,
-            ).exists():
-                pricing_customer = customer
+            if customer and cart_id and all(p.cart_id == cart_id for p in positions):
+                if get_pricing_customer(event, cart_id=cart_id) == customer:
+                    pricing_customer = customer
             _check_positions(event, real_now_dt, time_machine_now_dt, positions, address=addr,
                              sales_channel=sales_channel, customer=customer, pricing_customer=pricing_customer)
         except OrderError as e:

@@ -63,6 +63,7 @@ from pretix.base.forms.widgets import SplitDateTimePickerWidget
 from pretix.base.models import Quota, Voucher
 from pretix.base.models.event import Event, SubEvent
 from pretix.base.services.placeholders import PlaceholderContext
+from pretix.base.services.pricing import get_pricing_customer
 from pretix.base.timemachine import time_machine_now
 from pretix.helpers.compat import date_fromisocalendar
 from pretix.helpers.formats.en.formats import (
@@ -83,7 +84,7 @@ from pretix.presale.views.organizer import (
 
 from . import (
     CartMixin, EventViewMixin, allow_frame_if_namespaced, get_cart,
-    hosted_shop_pricing_customer, iframe_entry_view_wrapper,
+    iframe_entry_view_wrapper,
 )
 
 from pretix.presale.productlist import prepare_item_list_for_shop as get_grouped_items  # noqa
@@ -202,7 +203,7 @@ class EventIndex(EventViewMixin, EventListMixin, CartMixin, TemplateView):
                 filter_categories=self.request.GET.getlist('category'),
                 require_seat=None,
                 channel=self.request.sales_channel,
-                pricing_customer=hosted_shop_pricing_customer(self.request),
+                pricing_customer=get_pricing_customer(self.request.event, request=self.request),
                 memberships=(
                     self.request.customer.usable_memberships(
                         for_event=self.subevent or self.request.event,

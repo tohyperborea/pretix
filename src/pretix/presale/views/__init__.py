@@ -57,7 +57,6 @@ from pretix.base.models import (
 from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import CartManager, get_fees
 from pretix.base.services.pricing import apply_rounding
-from pretix.base.signals import customer_product_price
 from pretix.base.templatetags.money import money_filter
 from pretix.helpers.cookies import set_cookie_without_samesite
 from pretix.multidomain.urlreverse import eventreverse
@@ -398,14 +397,6 @@ def cart_exists(request):
         else:
             return False
     return bool(request._cart_cache)
-
-
-def hosted_shop_pricing_customer(request):
-    customer = getattr(request, 'customer', None)
-    namespaced = request.resolver_match and request.resolver_match.kwargs.get('cart_namespace')
-    if customer and not namespaced and request.GET.get('iframe') != '1' and customer_product_price.has_active_receivers(request.event):
-        return customer
-    return None
 
 
 def get_cart(request):

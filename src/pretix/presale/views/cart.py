@@ -60,11 +60,11 @@ from django_scopes import scopes_disabled
 from pretix.base.models import (
     CartPosition, GiftCard, InvoiceAddress, QuestionAnswer, SubEvent, Voucher,
 )
-from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import (
     CartError, add_items_to_cart, apply_voucher, clear_cart, error_messages,
     extend_cart_reservation, remove_cart_position,
 )
+from pretix.base.services.pricing import get_pricing_customer
 from pretix.base.timemachine import time_machine_now
 from pretix.base.views.tasks import AsyncAction
 from pretix.helpers.http import redirect_to_url
@@ -75,8 +75,7 @@ from pretix.presale.productlist import (
 )
 from pretix.presale.views import (
     CartMixin, EventViewMixin, allow_cors_if_namespaced,
-    allow_frame_if_namespaced, get_cart, hosted_shop_pricing_customer,
-    iframe_entry_view_wrapper,
+    allow_frame_if_namespaced, get_cart, iframe_entry_view_wrapper,
 )
 from pretix.presale.views.robots import NoSearchIndexViewMixin
 
@@ -423,20 +422,12 @@ def get_or_create_cart_id(request, create=True):
 
 
 def bind_cart_pricing_customer(request, cart_id):
-    """Bind the authenticated customer and report whether to run hosted-shop pricing."""
-    customer = hosted_shop_pricing_customer(request)
-    if not customer:
-        return False
+    """Tie a cart with personalized prices to the authenticated customer."""
     cart_data = request.session['carts'][cart_id]
-    if cart_data.get('pricing_customer') == customer.pk:
-        return True
-    session, _ = CheckoutSession.objects.get_or_create(
-        event=request.event, cart_id=cart_id,
-        defaults={'sales_channel': request.sales_channel, 'testmode': request.event.testmode},
-    )
-    session.customer = customer
-    session.session_data['hosted_shop'] = True
-    session.save(update_fields=['customer', 'session_data'])
+    already_bound = cart_data.get('pricing_customer') == getattr(getattr(request, 'customer', None), 'pk', None)
+    customer = get_pricing_customer(request.event, request=request, cart_id=None if already_bound else cart_id)
+    if not customer or already_bound:
+        return bool(customer)
     cart_data['pricing_customer'] = customer.pk
     request.session.modified = True
     return True

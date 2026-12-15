@@ -13,7 +13,7 @@ from pretix.base.models import Order
 from pretix.base.settings import settings_hierarkey
 from pretix.base.signals import (
     customer_product_price, event_copy_data, item_copy_data,
-    waiting_list_send_voucher, waitinglist_entry_validate,
+    resolve_pricing_customer, waiting_list_send_voucher, waitinglist_entry_validate,
 )
 from pretix.control.signals import (
     item_forms, nav_event, nav_organizer, waitinglist_index_html,
@@ -27,7 +27,7 @@ from pretix.presale.signals import (
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
-from .equity_pricing import membership_product_price
+from .equity_pricing import hosted_shop_pricing_customer, membership_product_price
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
 from .waitinglist import validate_no_active_voucher_duplicate
@@ -47,6 +47,7 @@ settings_hierarkey.add_default(
 gettext_noop("My Orders")
 
 customer_product_price.connect(membership_product_price, dispatch_uid="sideburn_core_membership_product_price")
+resolve_pricing_customer.connect(hosted_shop_pricing_customer, dispatch_uid="sideburn_core_hosted_shop_pricing_customer")
 
 
 @receiver(event_copy_data, dispatch_uid="sideburn_core_copy_membership_discount_rules")
