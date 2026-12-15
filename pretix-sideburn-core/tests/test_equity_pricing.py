@@ -8,6 +8,7 @@ from django_scopes import scopes_disabled
 from pretix.base.models import Organizer
 from pretix.base.models.items import SubEventItem
 from pretix.base.services.orders import OrderError, _perform_order
+from pretix.base.signals import get_customer_pricing
 
 
 @pytest.fixture
@@ -124,9 +125,13 @@ def test_equity_price_excludes_addons_and_bundled_cart_lines(client, shop):
         addon = event.cartposition_set.create(**line_data)
         bundled = event.cartposition_set.create(**line_data, is_bundled=True)
 
-        addon.update_line_price(None, [], pricing_customer=customer)
-        bundled.update_line_price(None, [], pricing_customer=customer)
-        parent.update_line_price(None, [bundled], pricing_customer=customer)
+        customer_price_for = get_customer_pricing(
+            event, cart_id=parent.cart_id, expected_customer=customer,
+        )
+        assert customer_price_for is not None
+        addon.update_line_price(None, [], customer_price_for=customer_price_for)
+        bundled.update_line_price(None, [], customer_price_for=customer_price_for)
+        parent.update_line_price(None, [bundled], customer_price_for=customer_price_for)
 
         assert addon.line_price_gross == Decimal('20.00')
         assert bundled.line_price_gross == Decimal('20.00')
@@ -226,7 +231,8 @@ def test_hosted_checkout_uses_the_member_total(client, shop):
         assert order.payments.get().amount == order.total
 
 
-def test_membership_loss_blocks_payment_at_the_confirmed_price(client, shop):
+@pytest.mark.parametrize('eligibility_change', ['membership_canceled', 'different_customer'])
+def test_equity_price_is_revalidated_at_order_placement(client, shop, eligibility_change):
     event, item, _, customer, _ = shop
     with scopes_disabled():
         membership = add_membership(shop)
@@ -235,10 +241,13 @@ def test_membership_loss_blocks_payment_at_the_confirmed_price(client, shop):
     with scopes_disabled():
         position = event.cartposition_set.get()
         assert position.price == Decimal('75.00')
-        membership.canceled = True
-        membership.save(update_fields=['canceled'])
+        if eligibility_change == 'membership_canceled':
+            membership.canceled = True
+            membership.save(update_fields=['canceled'])
+        else:
+            customer = event.organizer.customers.create(email='other@example.org')
 
-        with pytest.raises(OrderError):
+        with pytest.raises(OrderError, match='items in your cart has changed'):
             _perform_order(
                 event, [{'provider': 'banktransfer', 'info_data': {}}], [position.pk],
                 customer=customer.pk, email=customer.email, locale='en', address=None,

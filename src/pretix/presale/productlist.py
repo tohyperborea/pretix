@@ -36,7 +36,6 @@ from pretix.base.models.items import (
     Item, ItemAddOn, ItemBundle, SubEventItem, SubEventItemVariation,
 )
 from pretix.base.services.quotas import QuotaAvailability
-from pretix.base.signals import get_customer_product_price
 from pretix.base.timemachine import time_machine_now
 from pretix.presale.signals import item_description
 
@@ -58,7 +57,7 @@ def item_group_by_category(items):
 def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, voucher=None, require_seat=0, base_qs=None,
                                allow_addons=False, allow_cross_sell=False,
                                quota_cache=None, filter_items=None, filter_categories=None, memberships=None,
-                               ignore_hide_sold_out_for_item_ids=None, pricing_customer=None):
+                               ignore_hide_sold_out_for_item_ids=None, customer_price_for=None):
     base_qs_set = base_qs is not None
     base_qs = base_qs if base_qs is not None else event.items
 
@@ -302,7 +301,7 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
             )
 
             original_price = item_price_override.get(item.pk, item.default_price)
-            customer_price = get_customer_product_price(item, None, subevent, pricing_customer)
+            customer_price = customer_price_for(item, None, subevent) if customer_price_for is not None else None
             voucher_reduced = False
             if voucher:
                 price = voucher.calculate_price(original_price)
@@ -361,7 +360,7 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 )
 
                 original_price = var_price_override.get(var.pk, var.price)
-                customer_price = get_customer_product_price(item, var, subevent, pricing_customer)
+                customer_price = customer_price_for(item, var, subevent) if customer_price_for is not None else None
                 voucher_reduced = False
                 if voucher:
                     price = voucher.calculate_price(original_price)

@@ -12,8 +12,8 @@ from i18nfield.strings import LazyI18nString
 from pretix.base.models import Order
 from pretix.base.settings import settings_hierarkey
 from pretix.base.signals import (
-    customer_product_price, event_copy_data, item_copy_data,
-    resolve_pricing_customer, waiting_list_send_voucher, waitinglist_entry_validate,
+    customer_pricing, event_copy_data, item_copy_data,
+    waiting_list_send_voucher, waitinglist_entry_validate,
 )
 from pretix.control.signals import (
     item_forms, nav_event, nav_organizer, waitinglist_index_html,
@@ -28,8 +28,7 @@ from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
 from .equity_pricing import (
-    bind_cart_pricing_customer, hosted_shop_pricing_customer,
-    membership_product_price, reprice_hosted_cart,
+    bind_cart_pricing_customer, hosted_shop_pricing, reprice_hosted_cart,
 )
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
@@ -49,8 +48,7 @@ settings_hierarkey.add_default(
 # makemessages from dropping its French translation from this plugin's catalog.
 gettext_noop("My Orders")
 
-customer_product_price.connect(membership_product_price, dispatch_uid="sideburn_core_membership_product_price")
-resolve_pricing_customer.connect(hosted_shop_pricing_customer, dispatch_uid="sideburn_core_hosted_shop_pricing_customer")
+customer_pricing.connect(hosted_shop_pricing, dispatch_uid="sideburn_core_hosted_shop_pricing")
 before_cart_add.connect(bind_cart_pricing_customer, dispatch_uid="sideburn_core_bind_cart_pricing_customer")
 before_cart_load.connect(reprice_hosted_cart, dispatch_uid="sideburn_core_reprice_hosted_cart")
 

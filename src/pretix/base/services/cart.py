@@ -73,7 +73,7 @@ from pretix.base.services.pricing import (
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask
 from pretix.base.settings import PERSON_NAME_SCHEMES, LazyI18nStringList
-from pretix.base.signals import get_pricing_customer, validate_cart_addons
+from pretix.base.signals import get_customer_pricing, validate_cart_addons
 from pretix.base.templatetags.rich_text import rich_text
 from pretix.base.timemachine import time_machine_now, time_machine_now_assigned
 from pretix.celery_app import app
@@ -1540,7 +1540,7 @@ class CartManager:
         diff = Decimal('0.00')
         if not positions:
             return diff
-        pricing_customer = get_pricing_customer(self.event, cart_id=self.cart_id)
+        customer_price_for = get_customer_pricing(self.event, cart_id=self.cart_id)
         for cp in positions:
             if cp.listed_price is None:
                 # migration from old system? also used in unit tests
@@ -1549,7 +1549,7 @@ class CartManager:
 
             cp.update_line_price(
                 self.invoice_address, [b for b in positions if b.addon_to_id == cp.pk and b.is_bundled],
-                pricing_customer=pricing_customer,
+                customer_price_for=customer_price_for,
             )
 
         discount_results = apply_discounts(

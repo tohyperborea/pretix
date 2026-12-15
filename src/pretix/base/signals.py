@@ -675,55 +675,48 @@ You are responsible for saving any changes to the database.
 As with all event-plugin signals, the ``sender`` keyword argument will contain the event.
 """
 
-resolve_pricing_customer = EventPluginSignal()
+customer_pricing = EventPluginSignal()
 """
-Return the customer eligible for personalized pricing, or None.
+Return a (customer, price callback) pair or None. The sender is the event.
+Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted carts.
 
-Arguments: ``request`` for storefront and cart binding, and ``cart_id`` for a
-cart being bound or repriced. Without a request, receivers resolve the
-customer from persisted cart context. The sender is the event.
-"""
-
-customer_product_price = EventPluginSignal()
-"""
-Return a replacement listed price, or None, for an eligible customer.
-
-Arguments: ``item``, ``variation``, ``subevent``, ``customer``, ``listed_price``
-When pricing a cart line, ``position`` is its cart position and
-``bundled_positions`` contains its bundled children. For storefront pricing,
-they default to None and an empty tuple.
-
-The sender is the event. The lowest price offered by participating plugins
-is used. Replacement prices are shown without a public comparison price.
+The callback takes ``item``, ``variation``, ``subevent``, and optionally
+``listed_price`` as positional arguments. For cart lines it also receives
+``position`` and ``bundled_positions`` as keywords. Return a replacement
+listed price or None for each line. The lowest offer for the validated
+customer is used.
 """
 
 
-def get_pricing_customer(event, *, request=None, cart_id=None):
-    if request is not None and not getattr(request, 'customer', None):
+def get_customer_pricing(event, *, request=None, cart_id=None, expected_customer=None):
+    """Resolve a price callback for the authenticated or expected customer."""
+    if request is not None:
+        expected_customer = getattr(request, 'customer', None)
+        if expected_customer is None:
+            return None
+    elif not cart_id:
         return None
-    if request is None and not cart_id:
+
+    callbacks = []
+    for _, result in customer_pricing.send(event, request=request, cart_id=cart_id):
+        if result is None:
+            continue
+        customer, callback = result
+        if customer.organizer_id != event.organizer_id or (expected_customer is not None and customer != expected_customer):
+            continue
+        expected_customer = customer
+        callbacks.append(callback)
+
+    if not callbacks:
         return None
-    for _, customer in resolve_pricing_customer.send(event, request=request, cart_id=cart_id):
-        if customer is not None and customer.organizer_id == event.organizer_id:
-            if request is None or customer == request.customer:
-                return customer
-    return None
+    if len(callbacks) == 1:
+        return callbacks[0]
 
+    def lowest_price(*args, **kwargs):
+        offers = (callback(*args, **kwargs) for callback in callbacks)
+        return min((offer for offer in offers if offer is not None), default=None)
 
-def get_customer_product_price(item, variation, subevent, customer, listed_price=None, *,
-                               position=None, bundled_positions=()):
-    from .services.pricing import get_listed_price
-
-    if not customer or customer.organizer_id != item.event.organizer_id:
-        return None
-    if listed_price is None:
-        listed_price = get_listed_price(item, variation, subevent)
-    offers = customer_product_price.send(
-        item.event, item=item, variation=variation, subevent=subevent,
-        customer=customer, listed_price=listed_price,
-        position=position, bundled_positions=bundled_positions,
-    )
-    return min((price for _, price in offers if price is not None), default=None)
+    return lowest_price
 
 
 validate_order = EventPluginSignal()

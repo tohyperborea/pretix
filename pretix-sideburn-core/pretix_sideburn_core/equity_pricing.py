@@ -1,34 +1,44 @@
 from decimal import Decimal
+from functools import partial
 
 from django.db.models import Max
 
 from pretix.base.decimal import round_decimal
 from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import CartManager
-from pretix.base.signals import get_pricing_customer
+from pretix.base.services.pricing import get_listed_price
 from pretix.presale.views import cached_invoice_address
 
 
-def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
+def get_pricing_customer(event, *, request, cart_id):
     if request is None:
         session = CheckoutSession.objects.filter(
-            event=sender, cart_id=cart_id, session_data__hosted_shop=True,
+            event=event, cart_id=cart_id, session_data__hosted_shop=True,
         ).select_related("customer").first()
         return session.customer if session else None
 
-    customer = request.customer
+    customer = getattr(request, "customer", None)
+    if customer is None or customer.organizer_id != event.organizer_id:
+        return None
     namespaced = request.resolver_match and request.resolver_match.kwargs.get("cart_namespace")
-    if namespaced or request.GET.get("iframe") == "1" or customer.organizer_id != sender.organizer_id:
+    if namespaced or request.GET.get("iframe") == "1":
         return None
     if cart_id:
         session, _ = CheckoutSession.objects.get_or_create(
-            event=sender, cart_id=cart_id,
-            defaults={"sales_channel": request.sales_channel, "testmode": sender.testmode},
+            event=event, cart_id=cart_id,
+            defaults={"sales_channel": request.sales_channel, "testmode": event.testmode},
         )
         session.customer = customer
         session.session_data["hosted_shop"] = True
         session.save(update_fields=["customer", "session_data"])
     return customer
+
+
+def hosted_shop_pricing(sender, *, request, cart_id, **kwargs):
+    customer = get_pricing_customer(sender, request=request, cart_id=cart_id)
+    if customer is not None:
+        return customer, partial(get_customer_product_price, sender, customer)
+    return None
 
 
 def bind_cart_pricing_customer(sender, *, request, cart_id, **kwargs):
@@ -63,18 +73,20 @@ def equity_products(products):
     ).exclude(category__is_addon=True)
 
 
-def membership_product_price(sender, *, item, variation, subevent, customer, listed_price,
-                             position=None, bundled_positions=(), **kwargs):
+def get_customer_product_price(event, customer, item, variation, subevent, listed_price=None, *,
+                               position=None, bundled_positions=()):
     if position is not None and (position.addon_to_id or position.is_bundled or bundled_positions):
         return None
 
-    membership_types = customer.memberships.active(subevent or sender).filter(
-        testmode=sender.testmode,
+    membership_types = customer.memberships.active(subevent or event).filter(
+        testmode=event.testmode,
     ).values('membership_type_id')
-    percent = sender.membership_discount_rules.filter(
+    percent = event.membership_discount_rules.filter(
         membership_type_id__in=membership_types,
-        products__in=equity_products(sender.items.filter(pk=item.pk)),
+        products__in=equity_products(event.items.filter(pk=item.pk)),
     ).aggregate(percent=Max('discount_percent'))['percent']
     if percent is None:
         return None
-    return round_decimal(listed_price * (1 - percent / Decimal(100)), sender.currency)
+    if listed_price is None:
+        listed_price = get_listed_price(item, variation, subevent)
+    return round_decimal(listed_price * (1 - percent / Decimal(100)), event.currency)
