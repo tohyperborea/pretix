@@ -13,13 +13,15 @@ from pretix.presale.views import cached_invoice_address
 
 def get_pricing_customer(event, *, request, cart_id):
     if request is None:
+        if not cart_id:
+            return None
         session = CheckoutSession.objects.filter(
-            event=event, cart_id=cart_id, session_data__hosted_shop=True,
+            event=event, cart_id=cart_id, customer__organizer_id=event.organizer_id, session_data__hosted_shop=True,
         ).select_related("customer").first()
         return session.customer if session else None
 
     customer = getattr(request, "customer", None)
-    if customer is None or customer.organizer_id != event.organizer_id:
+    if not customer or customer.organizer_id != event.organizer_id:
         return None
     namespaced = request.resolver_match and request.resolver_match.kwargs.get("cart_namespace")
     if namespaced or request.GET.get("iframe") == "1":
@@ -35,11 +37,11 @@ def get_pricing_customer(event, *, request, cart_id):
     return customer
 
 
-def hosted_shop_pricing(sender, *, request, cart_id, **kwargs):
+def hosted_shop_pricing(sender, *, request, cart_id, expected_customer, **kwargs):
     customer = get_pricing_customer(sender, request=request, cart_id=cart_id)
-    if customer is not None:
-        return customer, partial(get_customer_product_price, sender, customer)
-    return None
+    if customer is None or (expected_customer is not None and customer != expected_customer):
+        return None
+    return partial(get_customer_product_price, sender, customer)
 
 
 def bind_cart_pricing_customer(sender, *, request, cart_id, **kwargs):

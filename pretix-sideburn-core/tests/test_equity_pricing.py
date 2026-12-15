@@ -128,6 +128,17 @@ def test_ineligible_customer_pays_regular_price(client, shop):
         assert event.cartposition_set.get().price == Decimal('100.00')
 
 
+def test_cart_pricing_rejects_customer_from_another_organizer(shop):
+    event, _, _, _, _ = shop
+    with scopes_disabled():
+        other = Organizer.objects.create(name='Other', slug='other')
+        session = event.checkout_sessions.create(
+            cart_id='other-customer', customer=other.customers.create(email='other@example.org'),
+            sales_channel=event.organizer.sales_channels.get(identifier='web'), session_data={'hosted_shop': True},
+        )
+        assert get_customer_pricing(event, cart_id=session.cart_id) is None
+
+
 def test_equity_price_excludes_addons_and_bundled_cart_lines(client, shop):
     event, item, _, customer, _ = shop
     with scopes_disabled():

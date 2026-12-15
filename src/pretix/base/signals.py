@@ -684,34 +684,23 @@ class CustomerPriceOffer(NamedTuple):
 
 customer_pricing = EventPluginSignal()
 """
-Return a (customer, price callback) pair or None. The sender is the event.
+Return a price callback or None. The sender is the event.
 Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted carts.
+Receivers must verify the customer's organizer and match ``expected_customer`` when supplied.
 
 The callback takes ``item``, ``variation``, ``subevent``, and optionally
 ``listed_price`` as positional arguments. For cart lines it also receives
 ``position`` and ``bundled_positions`` as keywords. Return a
 ``CustomerPriceOffer`` or None for each line. Its ``hide_comparison_price``
-flag controls storefront display. The first valid receiver response supplies
+flag controls storefront display. The first non-None receiver response supplies
 the callback for all lines.
 """
 
 
 def get_customer_pricing(event, *, request=None, cart_id=None, expected_customer=None):
-    """Resolve a price callback for the authenticated or expected customer."""
-    if request is not None:
-        expected_customer = getattr(request, 'customer', None)
-        if expected_customer is None:
-            return None
-    elif not cart_id:
-        return None
-
-    for _, result in customer_pricing.send(event, request=request, cart_id=cart_id):
-        if result is None:
-            continue
-        customer, callback = result
-        if customer.organizer_id != event.organizer_id or (expected_customer is not None and customer != expected_customer):
-            continue
-        return callback
+    for _, callback in customer_pricing.send(event, request=request, cart_id=cart_id, expected_customer=expected_customer):
+        if callback is not None:
+            return callback
     return None
 
 
