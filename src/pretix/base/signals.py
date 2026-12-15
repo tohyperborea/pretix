@@ -683,8 +683,8 @@ Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted ca
 The callback takes ``item``, ``variation``, ``subevent``, and optionally
 ``listed_price`` as positional arguments. For cart lines it also receives
 ``position`` and ``bundled_positions`` as keywords. Return a replacement
-listed price or None for each line. The lowest offer for the validated
-customer is used.
+listed price or None for each line. The first valid receiver response
+supplies the callback for all lines.
 """
 
 
@@ -697,26 +697,14 @@ def get_customer_pricing(event, *, request=None, cart_id=None, expected_customer
     elif not cart_id:
         return None
 
-    callbacks = []
     for _, result in customer_pricing.send(event, request=request, cart_id=cart_id):
         if result is None:
             continue
         customer, callback = result
         if customer.organizer_id != event.organizer_id or (expected_customer is not None and customer != expected_customer):
             continue
-        expected_customer = customer
-        callbacks.append(callback)
-
-    if not callbacks:
-        return None
-    if len(callbacks) == 1:
-        return callbacks[0]
-
-    def lowest_price(*args, **kwargs):
-        offers = (callback(*args, **kwargs) for callback in callbacks)
-        return min((offer for offer in offers if offer is not None), default=None)
-
-    return lowest_price
+        return callback
+    return None
 
 
 validate_order = EventPluginSignal()
