@@ -13,11 +13,14 @@ from django.db.models import Q
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
+from pretix.base.email import get_email_context
+from pretix.base.i18n import language
 from pretix.base.models import Order, OrderPosition, Voucher, WaitingListEntry
+from pretix.base.services.mail import mail
 from pretix.helpers import OF_SELF
 
 from .customer_familiarity_status import get_customer_familiarity_status
-from .dgm import dgm_enabled, dgm_leader_editing_closed
+from .dgm import dgm_enabled, dgm_leader_editing_closed, dgm_mail_subject, dgm_mail_text
 from .directed_group_status import get_slot_display_status
 from .models import CustomerAllowlistEntry, DirectedGroup, DirectedGroupSlot
 
@@ -121,8 +124,25 @@ def customer_already_ticketed(
 
 
 def _send_voucher_email(slot: DirectedGroupSlot, voucher: Voucher, user=None) -> None:
-    # TODO: SID-243
-    pass
+    if not slot.email:
+        return
+    event = slot.group.event
+    locale = slot.customer.locale if slot.customer_id else event.settings.locale
+    with language(locale, event.settings.region):
+        mail(
+            slot.email,
+            dgm_mail_subject(event, slot.group.item_id),
+            dgm_mail_text(event, slot.group.item_id),
+            get_email_context(
+                event=event,
+                voucher=voucher,
+                directed_group_slot=slot,
+            ),
+            event,
+            locale,
+            customer=slot.customer,
+            user=user,
+        )
 
 
 @transaction.atomic

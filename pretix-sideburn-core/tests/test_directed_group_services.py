@@ -8,14 +8,18 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
+from django.core import mail as djmail
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
+from i18nfield.strings import LazyI18nString
 
 from pretix.base.models import (
     Event, Item, Order, OrderPosition, Organizer, Quota, User, Voucher,
     WaitingListEntry,
 )
-from pretix_sideburn_core.dgm import set_dgm_enabled, set_dgm_leader_deadline
+from pretix_sideburn_core.dgm import (
+    set_dgm_enabled, set_dgm_leader_deadline, set_dgm_mail_subject, set_dgm_mail_text,
+)
 from pretix_sideburn_core.directed_group_services import (
     DirectedGroupServiceError, approve_slot, clear_slot, reject_slot, resend_voucher,
     retry_slot, submit_slot,
@@ -79,6 +83,7 @@ def env():
     return_value="allow",
 )
 def test_submit_allow_creates_voucher(mock_status, env):
+    djmail.outbox = []
     slot = submit_slot(env["group"], "Alex", "assignee@example.org")
 
     assert slot.decision == ""
@@ -88,6 +93,36 @@ def test_submit_allow_creates_voucher(mock_status, env):
     assert slot.voucher.block_quota is True
     assert get_slot_display_status(slot) == "voucher_sent"
     mock_status.assert_called_once_with(env["assignee"])
+    assert len(djmail.outbox) == 1
+    assert slot.voucher.code in djmail.outbox[0].body
+    assert "Camp Foo" in djmail.outbox[0].body
+    assert "Alex" in djmail.outbox[0].body
+
+
+@pytest.mark.django_db
+@scopes_disabled()
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="allow",
+)
+def test_submit_uses_product_mail_templates(mock_status, env):
+    set_dgm_mail_subject(
+        env["event"], env["item"].pk, LazyI18nString({"en": "DGS invite {event}"})
+    )
+    set_dgm_mail_text(
+        env["event"],
+        env["item"].pk,
+        LazyI18nString({"en": "Hi {name}, group {group}, code {code}"}),
+    )
+    djmail.outbox = []
+
+    slot = submit_slot(env["group"], "Alex", "assignee@example.org")
+
+    assert len(djmail.outbox) == 1
+    assert "DGS invite" in djmail.outbox[0].subject
+    assert "Hi Alex" in djmail.outbox[0].body
+    assert "Camp Foo" in djmail.outbox[0].body
+    assert slot.voucher.code in djmail.outbox[0].body
 
 
 @pytest.mark.django_db

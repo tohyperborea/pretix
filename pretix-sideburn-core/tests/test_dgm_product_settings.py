@@ -13,9 +13,12 @@ from django_scopes import scopes_disabled
 
 from pretix.base.models import Event, Item, Organizer, Quota, Team, User
 from pretix.base.signals import item_copy_data
+from i18nfield.strings import LazyI18nString
+
 from pretix_sideburn_core.dgm import (
-    dgm_enabled, dgm_leader_deadline, dgm_leader_editing_closed, set_dgm_enabled,
-    set_dgm_leader_deadline,
+    DEFAULT_MAIL_SUBJECT, dgm_enabled, dgm_leader_deadline, dgm_leader_editing_closed,
+    dgm_mail_subject, dgm_mail_text, set_dgm_enabled, set_dgm_leader_deadline,
+    set_dgm_mail_subject, set_dgm_mail_text,
 )
 from pretix_sideburn_core.forms import ItemDirectedGroupsForm
 from pretix_sideburn_core.signals import item_directed_groups_form
@@ -70,6 +73,8 @@ def test_product_page_shows_dgm_settings_off_by_default(admin_client, env):
     content = response.content.decode()
     assert "Enable DGM for this ticket" in content
     assert "DGM leader deadline" in content
+    assert "Voucher email subject" in content
+    assert "Voucher email text" in content
     form = next(f for f in response.context["plugin_forms"] if isinstance(f, ItemDirectedGroupsForm))
     assert form["enabled"].value() is False
 
@@ -116,10 +121,44 @@ def test_saving_product_form_stores_deadline(env):
 
 
 @pytest.mark.django_db
+def test_saving_product_form_stores_mail_templates(env):
+    # I18n MultiWidget posts one value per locale index (_0 = first locale).
+    request = RequestFactory().post(
+        "/",
+        {
+            "sideburn_dgm-enabled": "on",
+            "sideburn_dgm-mail_subject_0": "Invite to {event}",
+            "sideburn_dgm-mail_text_0": "Hello {name}, code {code}",
+        },
+    )
+
+    form = item_directed_groups_form(
+        sender=env["event"], request=request, item=env["item"]
+    )
+    assert form.is_valid(), form.errors
+    form.save()
+
+    assert "Invite to {event}" in str(dgm_mail_subject(env["event"], env["item"].pk))
+    assert "{code}" in str(dgm_mail_text(env["event"], env["item"].pk))
+
+
+@pytest.mark.django_db
+def test_mail_templates_default_when_unset(env):
+    assert str(dgm_mail_subject(env["event"], env["item"].pk)) == str(DEFAULT_MAIL_SUBJECT)
+    assert "{code}" in str(dgm_mail_text(env["event"], env["item"].pk))
+
+
+@pytest.mark.django_db
 def test_copying_product_copies_dgm_settings(env):
     deadline = now() + timedelta(days=5)
     set_dgm_enabled(env["event"], env["item"].pk, True)
     set_dgm_leader_deadline(env["event"], env["item"].pk, deadline)
+    set_dgm_mail_subject(
+        env["event"], env["item"].pk, LazyI18nString({"en": "Custom {event}"})
+    )
+    set_dgm_mail_text(
+        env["event"], env["item"].pk, LazyI18nString({"en": "Body {code}"})
+    )
     with scopes_disabled():
         copy = Item.objects.create(event=env["event"], name="Copy", default_price=100)
 
@@ -127,6 +166,8 @@ def test_copying_product_copies_dgm_settings(env):
 
     assert dgm_enabled(env["event"], copy.pk)
     assert dgm_leader_deadline(env["event"], copy.pk) is not None
+    assert "Custom {event}" in str(dgm_mail_subject(env["event"], copy.pk))
+    assert "Body {code}" in str(dgm_mail_text(env["event"], copy.pk))
 
 
 @pytest.mark.django_db

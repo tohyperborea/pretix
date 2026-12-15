@@ -10,8 +10,13 @@ import pytest
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
 
+from i18nfield.strings import LazyI18nString
+
 from pretix.base.models import Event, Organizer
-from pretix_sideburn_core.dgm import dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline
+from pretix_sideburn_core.dgm import (
+    dgm_enabled, dgm_leader_deadline, dgm_mail_subject, dgm_mail_text,
+    set_dgm_enabled, set_dgm_leader_deadline, set_dgm_mail_subject, set_dgm_mail_text,
+)
 from pretix_sideburn_core.models import (
     DirectedGroup, DirectedGroupCategory, DirectedGroupSlot,
 )
@@ -33,6 +38,8 @@ def test_event_copy_clones_dgm_structure_without_leaders_or_slots():
     deadline = now() + timedelta(days=10)
     set_dgm_enabled(source, item.pk, True)
     set_dgm_leader_deadline(source, item.pk, deadline)
+    set_dgm_mail_subject(source, item.pk, LazyI18nString({"en": "DGS invite {event}"}))
+    set_dgm_mail_text(source, item.pk, LazyI18nString({"en": "Hi {name}, code {code}"}))
 
     category = DirectedGroupCategory.objects.create(event=source, name="Theme camps")
     leader = organizer.customers.create(
@@ -66,6 +73,8 @@ def test_event_copy_clones_dgm_structure_without_leaders_or_slots():
     copied_item = destination.items.get(name="GA")
     assert dgm_enabled(destination, copied_item.pk) is True
     assert dgm_leader_deadline(destination, copied_item.pk) is not None
+    assert "DGS invite {event}" in str(dgm_mail_subject(destination, copied_item.pk))
+    assert "Hi {name}, code {code}" in str(dgm_mail_text(destination, copied_item.pk))
 
     copied_category = destination.directed_group_categories.get(name="Theme camps")
     assert copied_category.pk != category.pk
