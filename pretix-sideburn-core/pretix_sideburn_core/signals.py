@@ -25,6 +25,7 @@ from pretix.presale.signals import (
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
+from .directed_group_services import customer_has_swap_eligible_pair
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
 from .waitinglist import validate_no_active_voucher_duplicate
@@ -169,6 +170,25 @@ def directed_groups_leader_cta(sender, request, **kwargs):
         {
             "leader_url": eventreverse(
                 sender, "plugins:pretix_sideburn_core:directed_groups.leader"
+            ),
+        },
+        request=request,
+    )
+
+
+@receiver(front_page_bottom, dispatch_uid="sideburn_core_directed_groups_assignee_cta")
+def directed_groups_assignee_cta(sender, request, **kwargs):
+    customer = getattr(request, "customer", None)
+    if customer is None:
+        return ""
+    if not customer_has_swap_eligible_pair(sender, customer):
+        return ""
+    return get_template(
+        "pretix_sideburn_core/fragment/directed_groups_assignee_cta.html"
+    ).render(
+        {
+            "assignee_url": eventreverse(
+                sender, "plugins:pretix_sideburn_core:directed_groups.assignee"
             ),
         },
         request=request,

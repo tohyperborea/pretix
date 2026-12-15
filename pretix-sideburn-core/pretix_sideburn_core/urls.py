@@ -15,6 +15,9 @@ from .directed_groups_admin import (
     DirectedGroupSetLeaderView, DirectedGroupSlotActionView,
     DirectedGroupUpdateView, dgm_customer_select2,
 )
+from .directed_groups_assignee import (
+    DirectedGroupAssigneeClaimView, DirectedGroupAssigneeListView,
+)
 from .directed_groups_leader import (
     DirectedGroupLeaderListView, DirectedGroupLeaderSlotActionView,
 )
@@ -29,6 +32,16 @@ event_patterns = [
         r"^directed-groups/$",
         DirectedGroupLeaderListView.as_view(),
         name="directed_groups.leader",
+    ),
+    re_path(
+        r"^directed-groups/my-assignments/$",
+        DirectedGroupAssigneeListView.as_view(),
+        name="directed_groups.assignee",
+    ),
+    re_path(
+        r"^directed-groups/my-assignments/slots/(?P<slot_pk>\d+)/claim/$",
+        DirectedGroupAssigneeClaimView.as_view(),
+        name="directed_groups.assignee.claim",
     ),
     re_path(
         r"^directed-groups/(?P<group_pk>\d+)/slots/(?P<slot_pk>\d+)/"

@@ -20,50 +20,11 @@ from .directed_group_services import (
     CLEARABLE_STATUSES, DirectedGroupServiceError, clear_slot, resend_voucher,
     retry_slot, submit_slot,
 )
-from .directed_group_status import get_slot_display_status
+from .directed_group_status import (
+    SLOT_STATUS_HELP, SLOT_STATUS_LABEL_CLASS, SLOT_STATUS_LABELS,
+    get_slot_display_status,
+)
 from .models import DirectedGroup, DirectedGroupSlot
-
-SLOT_STATUS_LABELS = {
-    "empty": _("Empty"),
-    "no_account": _("No account"),
-    "already_ticketed": _("Already ticketed"),
-    "denied": _("Denied"),
-    "approval_pending": _("Pending approval"),
-    "ticket_purchased": _("Ticket purchased"),
-    "ticket_canceled": _("Ticket canceled"),
-    "voucher_expired": _("Voucher expired"),
-    "voucher_sent": _("Voucher sent"),
-}
-
-SLOT_STATUS_HELP = {
-    "no_account": _(
-        "No Sideburn account exists for this email yet. Ask them to register, then retry."
-    ),
-    "already_ticketed": _(
-        "This person already has a ticket or voucher for this product through another avenue. "
-        "Clear the slot to free capacity."
-    ),
-    "denied": _(
-        "This assignment was denied. Contact Sideburn admin if you believe this is a mistake, or clear the slot."
-    ),
-    "approval_pending": _("Waiting for Sideburn admin approval."),
-    "voucher_sent": _("A voucher was emailed. Remind them to complete their purchase."),
-    "voucher_expired": _("The voucher expired. Re-send a new voucher or clear the slot."),
-    "ticket_canceled": _("The ticket was canceled. Clear the slot to free capacity."),
-    "ticket_purchased": _("Ticket purchased."),
-}
-
-SLOT_STATUS_LABEL_CLASS = {
-    "empty": "label-default",
-    "ticket_purchased": "label-success",
-    "already_ticketed": "label-info",
-    "approval_pending": "label-warning",
-    "voucher_sent": "label-warning",
-    "no_account": "label-warning",
-    "voucher_expired": "label-warning",
-    "denied": "label-danger",
-    "ticket_canceled": "label-danger",
-}
 
 
 class SlotSubmitForm(forms.Form):
