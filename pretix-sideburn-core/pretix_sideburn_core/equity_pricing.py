@@ -5,8 +5,8 @@ from django.db.models import Max
 from pretix.base.decimal import round_decimal
 from pretix.base.models.orders import CheckoutSession
 from pretix.base.services.cart import CartManager
+from pretix.base.signals import get_pricing_customer
 from pretix.presale.views import cached_invoice_address
-from pretix.presale.views.cart import bind_cart_pricing_customer
 
 
 def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
@@ -31,8 +31,22 @@ def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
     return customer
 
 
+def bind_cart_pricing_customer(sender, *, request, cart_id, **kwargs):
+    """Tie a cart with personalized prices to the authenticated customer."""
+    cart_data = request.session["carts"][cart_id]
+    request_customer = getattr(request, "customer", None)
+    already_bound = cart_data.get("pricing_customer") == getattr(request_customer, "pk", None)
+    customer = get_pricing_customer(sender, request=request, cart_id=None if already_bound else cart_id)
+    if not customer or already_bound:
+        return bool(customer)
+
+    cart_data["pricing_customer"] = customer.pk
+    request.session.modified = True
+    return True
+
+
 def reprice_hosted_cart(sender, *, request, cart_id, **kwargs):
-    if bind_cart_pricing_customer(request, cart_id):
+    if bind_cart_pricing_customer(sender, request=request, cart_id=cart_id):
         CartManager(
             event=sender, cart_id=cart_id, sales_channel=request.sales_channel,
             invoice_address=cached_invoice_address(request),

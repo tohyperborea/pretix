@@ -82,6 +82,8 @@ def test_member_sees_and_pays_equity_price(client, shop, with_variation):
     with scopes_disabled():
         position = event.cartposition_set.get()
         assert position.price == expected
+        assert client.session['carts'][position.cart_id]['pricing_customer'] == customer.pk
+        assert event.checkout_sessions.get(cart_id=position.cart_id).customer_id == customer.pk
         _perform_order(
             event, [{'provider': 'banktransfer', 'info_data': {}}], [position.pk],
             customer=customer.pk, email=customer.email, locale='en', address=None,

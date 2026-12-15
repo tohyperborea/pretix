@@ -209,6 +209,14 @@ Sent after the request's cart ID has been validated and before its positions
 are loaded for display. The sender is the event. Return values are ignored.
 """
 
+before_cart_add = EventPluginSignal()
+"""
+Arguments: ``request``, ``cart_id``
+
+Sent before the presale view dispatches an add-to-cart operation. The sender
+is the event. Return values are ignored.
+"""
+
 fee_calculation_for_cart = EventPluginSignal()
 """
 Arguments: ``request``, ``invoice_address``, ``total``, ``positions``, ``payment_requetss``

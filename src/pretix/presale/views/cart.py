@@ -64,7 +64,6 @@ from pretix.base.services.cart import (
     CartError, add_items_to_cart, apply_voucher, clear_cart, error_messages,
     extend_cart_reservation, remove_cart_position,
 )
-from pretix.base.signals import get_pricing_customer
 from pretix.base.timemachine import time_machine_now
 from pretix.base.views.tasks import AsyncAction
 from pretix.helpers.http import redirect_to_url
@@ -73,6 +72,7 @@ from pretix.multidomain.urlreverse import eventreverse
 from pretix.presale.productlist import (
     get_item_option_count, item_group_by_category, prepare_item_list_for_shop,
 )
+from pretix.presale.signals import before_cart_add
 from pretix.presale.views import (
     CartMixin, EventViewMixin, allow_cors_if_namespaced,
     allow_frame_if_namespaced, get_cart, iframe_entry_view_wrapper,
@@ -421,18 +421,6 @@ def get_or_create_cart_id(request, create=True):
     return new_id
 
 
-def bind_cart_pricing_customer(request, cart_id):
-    """Tie a cart with personalized prices to the authenticated customer."""
-    cart_data = request.session['carts'][cart_id]
-    already_bound = cart_data.get('pricing_customer') == getattr(getattr(request, 'customer', None), 'pk', None)
-    customer = get_pricing_customer(request.event, request=request, cart_id=None if already_bound else cart_id)
-    if not customer or already_bound:
-        return bool(customer)
-    cart_data['pricing_customer'] = customer.pk
-    request.session.modified = True
-    return True
-
-
 def cart_session(request, create=True):
     """
     Before pretix 1.8.0, all checkout-related information (like the entered email address) was stored
@@ -659,7 +647,7 @@ class CartAdd(EventViewMixin, CartActionMixin, AsyncAction, View):
 
         items = _items_from_post_data(self.request)
         if items:
-            bind_cart_pricing_customer(request, cart_id)
+            before_cart_add.send(request.event, request=request, cart_id=cart_id)
             return self.do(self.request.event.id, items, cart_id, translation.get_language(),
                            self.invoice_address.pk, widget_data, self.request.sales_channel.identifier,
                            time_machine_now(default=None))
