@@ -72,6 +72,7 @@ from pretix.multidomain.urlreverse import eventreverse
 from pretix.presale.productlist import (
     get_item_option_count, item_group_by_category, prepare_item_list_for_shop,
 )
+from pretix.presale.signals import before_cart_add
 from pretix.presale.views import (
     CartMixin, EventViewMixin, allow_cors_if_namespaced,
     allow_frame_if_namespaced, get_cart, iframe_entry_view_wrapper,
@@ -377,11 +378,11 @@ def get_or_create_cart_id(request, create=True):
         if current_id != orig_current_id:
             request.session[session_keyname] = current_id
 
-        cart_invalidated = (
-            request.session['carts'][current_id].get('customer_cart_tied_to_login', False) and
-            request.session['carts'][current_id].get('customer') and
-            (not request.customer or request.session['carts'][current_id].get('customer') != request.customer.pk)
-        )
+        cart_data = request.session['carts'][current_id]
+        owner = cart_data.get('pricing_customer')
+        if not owner and cart_data.get('customer_cart_tied_to_login'):
+            owner = cart_data.get('customer')
+        cart_invalidated = owner and owner != getattr(request.customer, 'pk', None)
 
         if cart_invalidated:
             # This cart was created with a login but the person is now logged out.
@@ -646,6 +647,7 @@ class CartAdd(EventViewMixin, CartActionMixin, AsyncAction, View):
 
         items = _items_from_post_data(self.request)
         if items:
+            before_cart_add.send(request.event, request=request, cart_id=cart_id)
             return self.do(self.request.event.id, items, cart_id, translation.get_language(),
                            self.invoice_address.pk, widget_data, self.request.sales_channel.identifier,
                            time_machine_now(default=None))

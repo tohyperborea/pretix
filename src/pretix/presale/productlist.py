@@ -57,7 +57,7 @@ def item_group_by_category(items):
 def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, voucher=None, require_seat=0, base_qs=None,
                                allow_addons=False, allow_cross_sell=False,
                                quota_cache=None, filter_items=None, filter_categories=None, memberships=None,
-                               ignore_hide_sold_out_for_item_ids=None):
+                               ignore_hide_sold_out_for_item_ids=None, customer_price_for=None):
     base_qs_set = base_qs is not None
     base_qs = base_qs if base_qs is not None else event.items
 
@@ -310,13 +310,20 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 price = original_price
                 include_bundled = True
 
+            hide_comparison_price = False
+            if customer_price_for:
+                price, hide_comparison_price = customer_price_for(
+                    item, None, subevent, price=price, voucher_reduced=voucher_reduced,
+                )
             item.display_price = item.tax(price, currency=event.currency, include_bundled=include_bundled)
             if item.free_price and item.free_price_suggestion is not None and not voucher_reduced:
                 item.suggested_price = item.tax(max(price, item.free_price_suggestion), currency=event.currency, include_bundled=include_bundled)
             else:
                 item.suggested_price = item.display_price
 
-            if price != original_price:
+            if hide_comparison_price:
+                item.original_price = None
+            elif price != original_price:
                 item.original_price = item.tax(original_price, currency=event.currency, include_bundled=True)
             else:
                 item.original_price = (
@@ -327,6 +334,7 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
             if not display_add_to_cart:
                 display_add_to_cart = not item.requires_seat and item.order_max > 0
         else:
+            suppress_comparison_price = False
             for var in item.available_variations:
                 if var.require_membership and var.require_membership_hidden:
                     if not memberships or not any([m.membership_type in var.require_membership_types.all() for m in memberships]):
@@ -363,6 +371,12 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                     price = original_price
                     include_bundled = True
 
+                hide_comparison_price = False
+                if customer_price_for:
+                    price, hide_comparison_price = customer_price_for(
+                        item, var, subevent, price=price, voucher_reduced=voucher_reduced,
+                    )
+                    suppress_comparison_price = suppress_comparison_price or hide_comparison_price
                 var.display_price = var.tax(price, currency=event.currency, include_bundled=include_bundled)
 
                 if item.free_price and var.free_price_suggestion is not None and not voucher_reduced:
@@ -374,7 +388,9 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
                 else:
                     var.suggested_price = var.display_price
 
-                if price != original_price:
+                if hide_comparison_price:
+                    var.original_price = None
+                elif price != original_price:
                     var.original_price = var.tax(original_price, currency=event.currency, include_bundled=True)
                 else:
                     var.original_price = (
@@ -388,7 +404,7 @@ def prepare_item_list_for_shop(event, *, channel: SalesChannel, subevent=None, v
             item.original_price = (
                 item.tax(item.original_price, currency=event.currency, include_bundled=True,
                          base_price_is='net' if event.settings.display_net_prices else 'gross')  # backwards-compat
-                if item.original_price else None
+                if item.original_price and not suppress_comparison_price else None
             )
 
             item.available_variations = [

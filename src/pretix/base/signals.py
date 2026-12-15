@@ -34,7 +34,8 @@
 
 import logging
 import warnings
-from typing import Any, Callable, Generic, List, Tuple, TypeVar
+from decimal import Decimal
+from typing import Any, Callable, Generic, List, NamedTuple, Tuple, TypeVar
 
 import django.dispatch
 from django.apps import apps
@@ -674,6 +675,35 @@ You are responsible for saving any changes to the database.
 
 As with all event-plugin signals, the ``sender`` keyword argument will contain the event.
 """
+
+
+class CustomerPriceOffer(NamedTuple):
+    price: Decimal
+    hide_comparison_price: bool = False
+
+
+customer_pricing = EventPluginSignal()
+"""
+Return a price callback or None. The sender is the event.
+Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted carts.
+Receivers must verify the customer's organizer and match ``expected_customer`` when supplied.
+
+Both callbacks take ``item``, ``variation`` and ``subevent``. The storefront
+passes the voucher-adjusted ``price`` and ``voucher_reduced`` as keywords.
+Return a ``CustomerPriceOffer`` with the price to use for tax calculation,
+using the supplied price when no adjustment applies.
+For cart lines the fourth positional argument is ``listed_price``, with
+``position`` and ``bundled_positions`` as keywords. Return an offer or None.
+The first non-None receiver response supplies the callback for all lines.
+"""
+
+
+def get_customer_pricing(event, *, request=None, cart_id=None, expected_customer=None):
+    for _, callback in customer_pricing.send(event, request=request, cart_id=cart_id, expected_customer=expected_customer):
+        if callback is not None:
+            return callback
+    return None
+
 
 validate_order = EventPluginSignal()
 """

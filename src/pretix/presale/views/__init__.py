@@ -60,7 +60,7 @@ from pretix.base.services.pricing import apply_rounding
 from pretix.base.templatetags.money import money_filter
 from pretix.helpers.cookies import set_cookie_without_samesite
 from pretix.multidomain.urlreverse import eventreverse
-from pretix.presale.signals import question_form_fields
+from pretix.presale.signals import before_cart_load, question_form_fields
 
 
 def cached_invoice_address(request):
@@ -407,6 +407,7 @@ def get_cart(request):
         if not cart_id:
             request._cart_cache = CartPosition.objects.none()
         else:
+            before_cart_load.send(request.event, request=request, cart_id=cart_id)
             qqs = request.event.questions.all()
             qqs = qqs.filter(ask_during_checkin=False, hidden=False, container_type=Question.ContainerType.ORDERPOSITION)
             request._cart_cache = CartPosition.objects.filter(

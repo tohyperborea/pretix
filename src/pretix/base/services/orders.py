@@ -100,7 +100,7 @@ from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask, ProfiledTask
 from pretix.base.services.tax import split_fee_for_taxes
 from pretix.base.signals import (
-    order_approved, order_canceled, order_changed, order_denied, order_expired,
+    get_customer_pricing, order_approved, order_canceled, order_changed, order_denied, order_expired,
     order_expiry_changed, order_fee_calculation, order_paid, order_placed,
     order_reactivated, order_split, order_valid_if_pending, periodic_task,
     validate_order,
@@ -723,7 +723,7 @@ def _check_date(event: Event, now_dt: datetime):
 
 
 def _check_positions(event: Event, now_dt: datetime, time_machine_now_dt: datetime, positions: List[CartPosition],
-                     sales_channel: SalesChannel, address: InvoiceAddress=None, customer=None):
+                     sales_channel: SalesChannel, address: InvoiceAddress=None, customer=None, customer_price_for=None):
     err = None
     _check_date(event, time_machine_now_dt)
 
@@ -916,7 +916,10 @@ def _check_positions(event: Event, now_dt: datetime, time_machine_now_dt: dateti
             v_budget[cp.voucher] = v_budget[cp.voucher] - (cp.listed_price - cp.price_after_voucher)
 
         try:
-            cp.update_line_price(address, [b for b in sorted_positions if b.addon_to_id == cp.pk and b.is_bundled and b.pk and b.pk not in deleted_positions])
+            cp.update_line_price(
+                address, [b for b in sorted_positions if b.addon_to_id == cp.pk and b.pk and b.is_bundled and b.pk not in deleted_positions],
+                customer_price_for=customer_price_for,
+            )
         except TaxRule.SaleNotAllowed:
             err = err or error_messages['country_blocked']
             delete(cp)
@@ -1268,8 +1271,11 @@ def _perform_order(event: Event, payment_requests: List[dict], position_ids: Lis
         if len(position_ids) != len(positions):
             raise OrderError(error_messages['internal'])
         try:
-            _check_positions(event, real_now_dt, time_machine_now_dt, positions,
-                             address=addr, sales_channel=sales_channel, customer=customer)
+            customer_price_for = None
+            if customer and cart_id and all(p.cart_id == cart_id for p in positions):
+                customer_price_for = get_customer_pricing(event, cart_id=cart_id, expected_customer=customer)
+            _check_positions(event, real_now_dt, time_machine_now_dt, positions, address=addr,
+                             sales_channel=sales_channel, customer=customer, customer_price_for=customer_price_for)
         except OrderError as e:
             err_out = e  # Don't raise directly to make sure transaction is committed, as it might have deleted things
         else:
