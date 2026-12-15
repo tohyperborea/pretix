@@ -83,11 +83,37 @@ def test_submit_allow_creates_voucher(mock_status, env):
 
     assert slot.decision == ""
     assert slot.voucher_id is not None
-    assert slot.voucher.tag == "directed-group"
     assert slot.voucher.item_id == env["item"].pk
     assert slot.voucher.block_quota is True
     assert get_slot_display_status(slot) == "voucher_sent"
     mock_status.assert_called_once_with(env["assignee"])
+
+
+@pytest.mark.django_db
+@scopes_disabled()
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="allow",
+)
+def test_submit_voucher_tag_with_category(mock_status, env):
+    slot = submit_slot(env["group"], "Alex", "assignee@example.org")
+
+    assert slot.voucher.tag == "Theme camps | Camp Foo"
+
+
+@pytest.mark.django_db
+@scopes_disabled()
+@mock.patch(
+    "pretix_sideburn_core.directed_group_services.get_customer_familiarity_status",
+    return_value="allow",
+)
+def test_submit_voucher_tag_without_category(mock_status, env):
+    env["group"].category = None
+    env["group"].save(update_fields=["category"])
+
+    slot = submit_slot(env["group"], "Alex", "assignee@example.org")
+
+    assert slot.voucher.tag == "Camp Foo"
 
 
 @pytest.mark.django_db
