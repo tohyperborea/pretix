@@ -139,6 +139,7 @@ def test_cart_reprices_when_customer_gets_a_membership(client, shop):
 
     response = client.get('/sideburn/burn/')
     assert response.status_code == 200
+    assert response.context['cart']['total'] == Decimal('75.00')
     with scopes_disabled():
         assert event.cartposition_set.get().price == Decimal('75.00')
 

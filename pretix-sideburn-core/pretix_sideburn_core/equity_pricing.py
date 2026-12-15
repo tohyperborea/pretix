@@ -4,6 +4,9 @@ from django.db.models import Max
 
 from pretix.base.decimal import round_decimal
 from pretix.base.models.orders import CheckoutSession
+from pretix.base.services.cart import CartManager
+from pretix.presale.views import cached_invoice_address
+from pretix.presale.views.cart import bind_cart_pricing_customer
 
 
 def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
@@ -26,6 +29,14 @@ def hosted_shop_pricing_customer(sender, *, request, cart_id, **kwargs):
         session.session_data["hosted_shop"] = True
         session.save(update_fields=["customer", "session_data"])
     return customer
+
+
+def reprice_hosted_cart(sender, *, request, cart_id, **kwargs):
+    if bind_cart_pricing_customer(request, cart_id):
+        CartManager(
+            event=sender, cart_id=cart_id, sales_channel=request.sales_channel,
+            invoice_address=cached_invoice_address(request),
+        ).recompute_final_prices_and_taxes()
 
 
 def equity_products(products):

@@ -20,14 +20,16 @@ from pretix.control.signals import (
 )
 from pretix.multidomain.urlreverse import eventreverse
 from pretix.presale.signals import (
-    customer_order_actions, front_page_bottom, process_request,
+    before_cart_load, customer_order_actions, front_page_bottom, process_request,
     waitinglist_form_class,
 )
 
 from .dgm import (
     dgm_enabled, dgm_leader_deadline, set_dgm_enabled, set_dgm_leader_deadline,
 )
-from .equity_pricing import hosted_shop_pricing_customer, membership_product_price
+from .equity_pricing import (
+    hosted_shop_pricing_customer, membership_product_price, reprice_hosted_cart,
+)
 from .forms import ItemDirectedGroupsForm, waitinglist_form_with_readonly_email
 from .models import DirectedGroup, DirectedGroupCategory
 from .waitinglist import validate_no_active_voucher_duplicate
@@ -48,6 +50,7 @@ gettext_noop("My Orders")
 
 customer_product_price.connect(membership_product_price, dispatch_uid="sideburn_core_membership_product_price")
 resolve_pricing_customer.connect(hosted_shop_pricing_customer, dispatch_uid="sideburn_core_hosted_shop_pricing_customer")
+before_cart_load.connect(reprice_hosted_cart, dispatch_uid="sideburn_core_reprice_hosted_cart")
 
 
 @receiver(event_copy_data, dispatch_uid="sideburn_core_copy_membership_discount_rules")
