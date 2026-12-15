@@ -38,7 +38,6 @@ from pretix.base.models import (
 from pretix.base.models.discount import Discount, PositionInfo
 from pretix.base.models.event import Event, SubEvent
 from pretix.base.models.tax import TAXED_ZERO, TaxedPrice, TaxRule
-from pretix.base.signals import customer_product_price, resolve_pricing_customer
 from pretix.base.timemachine import time_machine_now
 
 
@@ -136,30 +135,6 @@ def get_listed_price(item: Item, variation: ItemVariation = None, subevent: SubE
             price = subevent.var_price_overrides[variation.pk]
 
     return price
-
-
-def get_pricing_customer(event, *, request=None, cart_id=None):
-    if request is not None and not getattr(request, 'customer', None):
-        return None
-    if request is None and not cart_id:
-        return None
-    for _, customer in resolve_pricing_customer.send(event, request=request, cart_id=cart_id):
-        if customer is not None and customer.organizer_id == event.organizer_id:
-            if request is None or customer == request.customer:
-                return customer
-    return None
-
-
-def get_customer_product_price(item, variation, subevent, customer, listed_price=None):
-    if not customer or customer.organizer_id != item.event.organizer_id:
-        return None
-    if listed_price is None:
-        listed_price = get_listed_price(item, variation, subevent)
-    offers = customer_product_price.send(
-        item.event, item=item, variation=variation, subevent=subevent,
-        customer=customer, listed_price=listed_price,
-    )
-    return min((price for _, price in offers if price is not None), default=None)
 
 
 def get_line_price(price_after_voucher: Decimal, custom_price_input: Decimal, custom_price_input_is_net: bool,

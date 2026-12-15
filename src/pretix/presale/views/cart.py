@@ -64,7 +64,7 @@ from pretix.base.services.cart import (
     CartError, add_items_to_cart, apply_voucher, clear_cart, error_messages,
     extend_cart_reservation, remove_cart_position,
 )
-from pretix.base.services.pricing import get_pricing_customer
+from pretix.base.signals import get_pricing_customer
 from pretix.base.timemachine import time_machine_now
 from pretix.base.views.tasks import AsyncAction
 from pretix.helpers.http import redirect_to_url

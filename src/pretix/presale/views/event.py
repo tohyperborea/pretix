@@ -63,7 +63,7 @@ from pretix.base.forms.widgets import SplitDateTimePickerWidget
 from pretix.base.models import Quota, Voucher
 from pretix.base.models.event import Event, SubEvent
 from pretix.base.services.placeholders import PlaceholderContext
-from pretix.base.services.pricing import get_pricing_customer
+from pretix.base.signals import get_pricing_customer
 from pretix.base.timemachine import time_machine_now
 from pretix.helpers.compat import date_fromisocalendar
 from pretix.helpers.formats.en.formats import (

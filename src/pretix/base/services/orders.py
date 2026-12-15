@@ -94,13 +94,13 @@ from pretix.base.services.memberships import (
     create_membership, validate_memberships_in_order,
 )
 from pretix.base.services.pricing import (
-    apply_discounts, apply_rounding, get_listed_price, get_price, get_pricing_customer,
+    apply_discounts, apply_rounding, get_listed_price, get_price,
 )
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask, ProfiledTask
 from pretix.base.services.tax import split_fee_for_taxes
 from pretix.base.signals import (
-    order_approved, order_canceled, order_changed, order_denied, order_expired,
+    get_pricing_customer, order_approved, order_canceled, order_changed, order_denied, order_expired,
     order_expiry_changed, order_fee_calculation, order_paid, order_placed,
     order_reactivated, order_split, order_valid_if_pending, periodic_task,
     validate_order,

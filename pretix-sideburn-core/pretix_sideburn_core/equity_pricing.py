@@ -49,7 +49,11 @@ def equity_products(products):
     ).exclude(category__is_addon=True)
 
 
-def membership_product_price(sender, *, item, variation, subevent, customer, listed_price, **kwargs):
+def membership_product_price(sender, *, item, variation, subevent, customer, listed_price,
+                             position=None, bundled_positions=(), **kwargs):
+    if position is not None and (position.addon_to_id or position.is_bundled or bundled_positions):
+        return None
+
     membership_types = customer.memberships.active(subevent or sender).filter(
         testmode=sender.testmode,
     ).values('membership_type_id')

@@ -68,12 +68,12 @@ from pretix.base.services.checkin import _save_answers
 from pretix.base.services.locking import LockTimeoutException, lock_objects
 from pretix.base.services.pricing import (
     apply_discounts, apply_rounding, get_line_price, get_listed_price,
-    get_price, get_pricing_customer, is_included_for_free,
+    get_price, is_included_for_free,
 )
 from pretix.base.services.quotas import QuotaAvailability
 from pretix.base.services.tasks import ProfiledEventTask
 from pretix.base.settings import PERSON_NAME_SCHEMES, LazyI18nStringList
-from pretix.base.signals import validate_cart_addons
+from pretix.base.signals import get_pricing_customer, validate_cart_addons
 from pretix.base.templatetags.rich_text import rich_text
 from pretix.base.timemachine import time_machine_now, time_machine_now_assigned
 from pretix.celery_app import app

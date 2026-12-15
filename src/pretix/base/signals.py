@@ -689,9 +689,42 @@ customer_product_price = EventPluginSignal()
 Return a replacement listed price, or None, for an eligible customer.
 
 Arguments: ``item``, ``variation``, ``subevent``, ``customer``, ``listed_price``
+When pricing a cart line, ``position`` is its cart position and
+``bundled_positions`` contains its bundled children. For storefront pricing,
+they default to None and an empty tuple.
+
 The sender is the event. The lowest price offered by participating plugins
 is used. Replacement prices are shown without a public comparison price.
 """
+
+
+def get_pricing_customer(event, *, request=None, cart_id=None):
+    if request is not None and not getattr(request, 'customer', None):
+        return None
+    if request is None and not cart_id:
+        return None
+    for _, customer in resolve_pricing_customer.send(event, request=request, cart_id=cart_id):
+        if customer is not None and customer.organizer_id == event.organizer_id:
+            if request is None or customer == request.customer:
+                return customer
+    return None
+
+
+def get_customer_product_price(item, variation, subevent, customer, listed_price=None, *,
+                               position=None, bundled_positions=()):
+    from .services.pricing import get_listed_price
+
+    if not customer or customer.organizer_id != item.event.organizer_id:
+        return None
+    if listed_price is None:
+        listed_price = get_listed_price(item, variation, subevent)
+    offers = customer_product_price.send(
+        item.event, item=item, variation=variation, subevent=subevent,
+        customer=customer, listed_price=listed_price,
+        position=position, bundled_positions=bundled_positions,
+    )
+    return min((price for _, price in offers if price is not None), default=None)
+
 
 validate_order = EventPluginSignal()
 """

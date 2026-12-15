@@ -100,6 +100,37 @@ def test_ineligible_customer_pays_regular_price(client, shop):
         assert event.cartposition_set.get().price == Decimal('100.00')
 
 
+def test_equity_price_excludes_addons_and_bundled_cart_lines(client, shop):
+    event, item, _, customer, _ = shop
+    with scopes_disabled():
+        add_membership(shop)
+    assert client.post('/sideburn/burn/cart/add', {f'item_{item.pk}': '1'}).status_code == 302
+
+    with scopes_disabled():
+        parent = event.cartposition_set.get()
+        assert parent.line_price_gross == Decimal('75.00')
+        # Keep the product eligible on its own so only the cart line context excludes it.
+        line_data = {
+            'cart_id': parent.cart_id,
+            'item': item,
+            'addon_to': parent,
+            'expires': parent.expires,
+            'price': Decimal('20.00'),
+            'listed_price': Decimal('20.00'),
+            'price_after_voucher': Decimal('20.00'),
+        }
+        addon = event.cartposition_set.create(**line_data)
+        bundled = event.cartposition_set.create(**line_data, is_bundled=True)
+
+        addon.update_line_price(None, [], pricing_customer=customer)
+        bundled.update_line_price(None, [], pricing_customer=customer)
+        parent.update_line_price(None, [bundled], pricing_customer=customer)
+
+        assert addon.line_price_gross == Decimal('20.00')
+        assert bundled.line_price_gross == Decimal('20.00')
+        assert parent.line_price_gross == Decimal('80.00')
+
+
 def test_disabled_plugin_leaves_storefront_and_cart_prices_alone(client, shop):
     event, item, _, _, _ = shop
     with scopes_disabled():

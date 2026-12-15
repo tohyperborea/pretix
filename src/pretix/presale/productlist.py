@@ -35,8 +35,8 @@ from pretix.base.models import (
 from pretix.base.models.items import (
     Item, ItemAddOn, ItemBundle, SubEventItem, SubEventItemVariation,
 )
-from pretix.base.services.pricing import get_customer_product_price
 from pretix.base.services.quotas import QuotaAvailability
+from pretix.base.signals import get_customer_product_price
 from pretix.base.timemachine import time_machine_now
 from pretix.presale.signals import item_description
 
