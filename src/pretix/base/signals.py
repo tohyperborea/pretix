@@ -688,12 +688,13 @@ Return a price callback or None. The sender is the event.
 Receivers get ``request`` for storefront pricing or ``cart_id`` for persisted carts.
 Receivers must verify the customer's organizer and match ``expected_customer`` when supplied.
 
-The callback takes ``item``, ``variation``, ``subevent``, and optionally
-``listed_price`` as positional arguments. For cart lines it also receives
-``position`` and ``bundled_positions`` as keywords. Return a
-``CustomerPriceOffer`` or None for each line. Its ``hide_comparison_price``
-flag controls storefront display. The first non-None receiver response supplies
-the callback for all lines.
+Both callbacks take ``item``, ``variation`` and ``subevent``. The storefront
+passes the voucher-adjusted ``price`` and ``voucher_reduced`` as keywords.
+Return a ``CustomerPriceOffer`` with the price to use for tax calculation,
+using the supplied price when no adjustment applies.
+For cart lines the fourth positional argument is ``listed_price``, with
+``position`` and ``bundled_positions`` as keywords. Return an offer or None.
+The first non-None receiver response supplies the callback for all lines.
 """
 
 

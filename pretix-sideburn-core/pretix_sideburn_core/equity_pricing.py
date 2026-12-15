@@ -41,7 +41,19 @@ def hosted_shop_pricing(sender, *, request, cart_id, expected_customer, **kwargs
     customer = get_pricing_customer(sender, request=request, cart_id=cart_id)
     if customer is None or (expected_customer is not None and customer != expected_customer):
         return None
+    if request is not None:
+        return partial(apply_customer_price, sender, customer)
     return partial(get_customer_product_price, sender, customer)
+
+
+def apply_customer_price(event, customer, item, variation, subevent, *, price, voucher_reduced):
+    offer = get_customer_product_price(event, customer, item, variation, subevent)
+    if offer is None:
+        return CustomerPriceOffer(price)
+    if variation is not None and not voucher_reduced:
+        # A variation can inherit its listed price from the subevent's item override.
+        return offer
+    return CustomerPriceOffer(min(price, offer.price), offer.hide_comparison_price)
 
 
 def bind_cart_pricing_customer(sender, *, request, cart_id, **kwargs):

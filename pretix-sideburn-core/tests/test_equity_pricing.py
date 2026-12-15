@@ -99,25 +99,43 @@ def test_member_sees_and_pays_equity_price(client, shop, with_variation):
 
 @pytest.mark.parametrize('with_variation', [False, True])
 @pytest.mark.parametrize(('voucher_price', 'expected'), [('60.00', '60.00'), ('90.00', '75.00')])
-def test_storefront_quote_preserves_comparison_price_and_honors_cheaper_voucher(shop, with_variation, voucher_price, expected):
-    event, item, quota, _, _ = shop
-
-    def customer_price_for(item, variation, subevent):
-        return CustomerPriceOffer(Decimal('75.00'))
-
+def test_storefront_equity_price_honors_cheaper_voucher(shop, rf, with_variation, voucher_price, expected):
+    event, item, quota, customer, _ = shop
+    request = rf.get('/')
+    request.customer = customer
     with scopes_disabled():
+        add_membership(shop)
         if with_variation:
             variation = item.variations.create(value='Standard')
             quota.variations.add(variation)
         voucher = event.vouchers.create(item=item, price_mode='set', value=Decimal(voucher_price))
         items, _ = prepare_item_list_for_shop(
             event, channel=event.organizer.sales_channels.get(identifier='web'),
-            voucher=voucher, customer_price_for=customer_price_for,
+            voucher=voucher, customer_price_for=get_customer_pricing(event, request=request),
         )
 
     product = items[0]
     displayed = product.available_variations[0] if with_variation else product
     assert displayed.display_price.gross == Decimal(expected)
+    assert displayed.original_price is None
+
+
+@pytest.mark.parametrize('with_variation', [False, True])
+def test_storefront_quote_shows_comparison_price_by_default(shop, with_variation):
+    event, item, quota, _, _ = shop
+
+    def customer_price_for(item, variation, subevent, *, price, voucher_reduced):
+        return CustomerPriceOffer(Decimal('75.00'))
+
+    with scopes_disabled():
+        if with_variation:
+            variation = item.variations.create(value='Standard')
+            quota.variations.add(variation)
+        items, _ = prepare_item_list_for_shop(
+            event, channel=event.organizer.sales_channels.get(identifier='web'), customer_price_for=customer_price_for,
+        )
+    displayed = items[0].available_variations[0] if with_variation else items[0]
+    assert displayed.display_price.gross == Decimal('75.00')
     assert displayed.original_price.gross == Decimal('100.00')
 
 
